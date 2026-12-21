@@ -1,0 +1,1419 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DSA Lab – Orbit Learn</title><link rel="stylesheet" href="style.css"></head><body data-page="dsa"><main class="wrap">
+<div class="page">
+  <div class="page-heading"><div><span class="tag">LEARN · CODE · TEST</span><h2>DSA Mission Lab</h2><p class="sub">Understand why a topic matters, see where it is used, write code in four languages and test your solution.</p></div><div class="mission-count" id="dsaCount">Loading roadmap…</div></div>
+  <div class="filter-bar card"><input id="search" type="text" placeholder="Search a topic or problem…"><select id="category"><option value="all">All DSA categories</option></select><select id="language"><option>Java</option><option>Python 3</option><option>C++17</option><option>JavaScript</option></select></div>
+  <div class="dsa-layout">
+    <aside class="card topic-panel"><div class="panel-heading"><b>Mission topics</b><span class="sub" id="topicCount"></span></div><div id="topics" class="topic-list">Loading…</div></aside>
+    <section class="card workspace">
+      <div class="workspace-top"><div><span class="tag" id="taskCategory">DSA ROADMAP</span><h3 id="taskTitle">Choose a mission</h3></div><label class="done-check"><input type="checkbox" id="taskDone"> Completed</label></div>
+      <p id="taskDescription" class="sub">Select a topic from the left to begin.</p>
+      <div class="study-grid">
+        <article class="study-card"><span>WHAT IT IS</span><p id="topicWhat">A clear explanation of the selected topic will appear here.</p></article>
+        <article class="study-card"><span>WHY WE USE IT</span><p id="topicWhy">Understand the problem this technique helps solve.</p></article>
+        <article class="study-card"><span>WHERE IT IS USED</span><p id="topicWhere">See practical software and interview use cases.</p></article>
+      </div>
+      <section class="challenge-card"><div class="challenge-heading"><div><span class="tag">PRACTICE TASK</span><h4 id="challengeTitle">Your topic exercise</h4></div><span class="difficulty" id="challengeLevel">Interview practice</span></div><p id="challengePrompt" class="sub">Choose a topic to see its practice target.</p><p id="inputFormat" class="input-format"></p></section>
+
+      <div class="editor-head"><b>Code workspace</b><div class="row compact"><button class="btn ghost small" id="loadTemplate">Load runnable template</button><button class="btn small" id="saveDraft">Save my code</button></div></div>
+      <div class="editor-meta"><span id="langLabel">Java · Runnable program</span><span id="saveState">Drafts are stored in this browser</span></div>
+      <textarea id="codeEditor" class="code-editor" spellcheck="false" aria-label="DSA code editor" placeholder="Choose a topic and write your solution…"></textarea>
+      <p class="note">Use a complete program: Java needs <code>public class Main</code> and <code>main()</code>; Python needs executable top-level code or <code>main()</code>; C++ needs <code>int main()</code>; JavaScript should read input from STDIN and print output. Match the input/output format shown above.</p>
+
+      <section class="tester-card">
+        <div class="tester-heading"><div><span class="tag">ONLINE CODE RUNNER</span><h4>Run and check your solution</h4></div><span class="runner-status" id="runnerStatus">Sandboxed runner</span></div>
+        <label class="field-label" for="runInput">Custom input (STDIN)</label>
+        <textarea id="runInput" class="test-area" rows="3" placeholder="Enter the input for one run…"></textarea>
+        <div class="test-actions"><button class="btn" id="runCode">▶ Run code</button><button class="btn secondary" id="checkTests">✓ Check test cases</button><button class="btn ghost small" id="addTest">+ Add test case</button></div>
+        <div class="test-list-heading"><b>Sample test cases for this topic</b><span class="sub">Edit inputs/expected outputs or add your own edge cases.</span></div>
+        <div id="testCases" class="test-cases"></div>
+        <div id="runResult" class="run-result" aria-live="polite"><div class="result-empty">Run your program to see output, compiler messages and test results here.</div></div>
+      </section>
+      <p class="note runner-note">Code runs in an isolated Judge0 sandbox, not directly on your laptop. An internet connection is required. Run Code shows output; Check test cases compares that output with every expected result shown here. Passing the samples does not prove correctness for every unseen input, so add edge cases too.</p>
+    </section>
+  </div>
+</div></main><script src="app.js"></script><script>
+let allMissions = [], visible = [], selected = null;
+const LANGS = ["Java", "Python 3", "C++17", "JavaScript"];
+const $id = id => document.getElementById(id);
+const keyFor = (m, lang) => `orbit-dsa-draft:${m.topicKey || m.id}:${lang}`;
+const templates = {
+  "Java": `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // TODO: Read the input format shown in the Practice Task.\n        // TODO: Implement the selected DSA technique.\n        // TODO: Print exactly the expected output (no extra labels).\n    }\n}\n`,
+  "Python 3": `import sys\n\ndef main():\n    data = sys.stdin.read().strip().split()\n    # TODO: Read the input format shown in the Practice Task.\n    # TODO: Implement the selected DSA technique.\n    # TODO: Print exactly the expected output (no extra labels).\n    pass\n\nif __name__ == "__main__":\n    main()\n`,
+  "C++17": `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // TODO: Read the input format shown in the Practice Task.\n    // TODO: Implement the selected DSA technique.\n    // TODO: Print exactly the expected output (no extra labels).\n    return 0;\n}\n`,
+  "JavaScript": `const fs = require('fs');\nconst input = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);\n// TODO: Read the input format shown in the Practice Task.\n// TODO: Implement the selected DSA technique.\n// TODO: Print exactly the expected output (no extra labels).\n`
+};
+
+// Every roadmap topic has its own reason and practical usage note.
+const GUIDES = {
+'dsa-arrays':['Arrays keep values in indexed order, so reading or updating an element by index is fast. They are a simple base structure for many other algorithms.','Use them when the amount of data is known or index-based access and sequential traversal are important.','Dynamic arrays, image pixels, leaderboard scores, time-series values, sorting and searching problems.'],
+'dsa-strings':['A string is a sequence of characters. String techniques help process text safely and efficiently.','Use string algorithms to search, compare, transform or validate text without repeatedly doing unnecessary work.','Search boxes, text editors, password rules, log processing, DNA sequences and autocomplete.'],
+'dsa-hashing':['Hash maps and sets convert a key into a bucket so lookups, inserts and frequency counting are fast on average.','Use hashing when you need quick membership checks, counts, deduplication or a link between a value and its position.','Caches, database indexes, username lookup, counting events, Two Sum and duplicate detection.'],
+'dsa-prefix-sum':['A prefix sum stores cumulative totals, allowing a range sum to be calculated by subtracting two prefixes.','Use it when many range queries are asked on data that does not change often.','Analytics dashboards, cumulative sales, query-heavy arrays, 2D image sums and range updates.'],
+'dsa-two-pointers':['Two pointers move through a sequence in a coordinated way, often from opposite ends or at different speeds.','Use it to reduce nested loops to a linear scan when the data has useful ordering or a clear invariant.','Pair-sum in sorted data, removing duplicates, palindrome checks, merging arrays and container problems.'],
+'dsa-sliding-window':['A sliding window maintains information about a contiguous range while moving its boundaries.','Use it when the question asks about a continuous subarray or substring and recomputing every range would be slow.','Rate monitoring, network traffic windows, longest substring, minimum window and fixed-size averages.'],
+'dsa-fast-slow':['Two pointers advance at different speeds to reveal a middle position or a cycle.','Use it to detect loops or find a midpoint with constant extra memory.','Linked-list cycle detection, middle node, cycle-based number problems and repeated-state detection.'],
+'dsa-matrix':['A matrix stores values in rows and columns and requires careful boundary handling.','Use it when data has two dimensions or relationships between neighbouring cells.','Spreadsheets, board games, image processing, maps, pathfinding and grid dynamic programming.'],
+'dsa-bit':['Bit manipulation operates directly on the binary representation using AND, OR, XOR and shifts.','Use it for compact flags, parity, masks and operations where bit-level properties simplify the solution.','Permissions, feature flags, low-level systems, compression, subset masks and single-number problems.'],
+'dsa-math':['Number theory provides efficient tools such as GCD, sieve, modular arithmetic and fast exponentiation.','Use it to simplify numeric constraints and avoid slow trial-and-error calculations.','Cryptography basics, hashing, combinatorics, competitive programming and large-number calculations.'],
+'dsa-linear-search':['Linear search checks values one by one until it finds a match or reaches the end.','Use it when data is unsorted, small, or only a single search is needed.','Finding a record in an unsorted list, scanning sensor readings and locating the first matching item.'],
+'dsa-binary-search':['Binary search halves a sorted search interval after each comparison.','Use it when the search space is ordered or the answer condition is monotonic; it reduces repeated checks.','Sorted database lookup, lower/upper bounds, dictionary search and finding thresholds.'],
+'dsa-binary-answer':['Binary search on answer searches possible answers rather than array positions, using a yes/no feasibility test.','Use it when a minimum or maximum answer can be tested and feasible values form a monotonic range.','Minimum shipping capacity, minimum processing speed, allocation problems and scheduling limits.'],
+'dsa-rotated-search':['Rotated-array search identifies which part remains sorted and discards the impossible half.','Use it when sorted data has been cyclically shifted and a logarithmic search is still required.','Rotated indexes, circularly shifted logs and interview search problems.'],
+'dsa-bubble':['Bubble sort repeatedly swaps adjacent out-of-order values until the sequence is sorted.','Use it mainly to learn sorting mechanics and stability; it is not suitable for large datasets.','Teaching algorithm fundamentals, tiny datasets and detecting an already sorted list with early exit.'],
+'dsa-selection':['Selection sort repeatedly selects the smallest remaining item and places it in the next position.','Use it to understand comparison sorting with few swaps, especially when writes are expensive and input is small.','Introductory sorting demonstrations and small fixed collections.'],
+'dsa-insertion':['Insertion sort grows a sorted prefix by inserting each new value into its correct position.','Use it for small or nearly sorted inputs because it performs well when only a few items are out of order.','Small arrays, online sorting as values arrive and the small-array part of hybrid sorting algorithms.'],
+'dsa-merge':['Merge sort divides data into halves, sorts each half and merges the sorted results.','Use it when predictable O(n log n) time and stable sorting are useful, accepting extra memory for arrays.','Large data sorting, external sorting, linked-list sorting and counting inversions.'],
+'dsa-quick':['Quick sort partitions values around a pivot and recursively sorts each partition.','Use it for fast in-memory sorting when average-case performance and low extra array memory matter.','General-purpose sorting, partition selection and kth-largest problems.'],
+'dsa-counting-radix':['Counting and radix sorts exploit bounded integer keys or digit positions instead of comparing every pair.','Use them when key ranges or digit lengths make linear-time distribution sorting practical.','Sorting marks, IDs, fixed-range counters and large lists of non-negative integers.'],
+'dsa-intervals':['Interval algorithms sort start/end points and reason about overlap or event order.','Use them when time ranges or numeric ranges must be merged, counted or scheduled.','Calendar conflicts, meeting rooms, booking systems, CPU scheduling and range merging.'],
+'dsa-singly-list':['A singly linked list stores nodes connected by next references instead of contiguous memory.','Use it when insertions and deletions around a known node matter more than random index access.','Implementing queues, adjacency lists, free lists and pointer-manipulation interview problems.'],
+'dsa-doubly-list':['A doubly linked list stores both next and previous links; circular lists connect the ends.','Use it when traversal in both directions or removing a known node in constant time is needed.','Browser history, music playlists, LRU caches and deque implementations.'],
+'dsa-reverse-list':['List reversal rewires links so nodes point in the opposite direction, sometimes for only a selected range.','Use it to practise pointer invariants and to solve list problems without copying all values.','Undo-like sequences, linked-list interview tasks, reversing groups and in-place transformations.'],
+'dsa-merge-list':['Merging combines already sorted lists; merge sort applies divide-and-conquer to linked nodes.','Use it when sorted streams must be combined without moving all data into an array.','Merging database result streams, external sorting and linked-list sorting.'],
+'dsa-list-cycle':['Floyd cycle detection moves slow and fast pointers to detect a loop and locate its entry.','Use it to find a cycle with O(1) extra memory instead of storing every visited node.','Detecting corrupted linked structures, repeated states and cycle-based interview questions.'],
+'dsa-list-intersection':['List intersection finds the first shared node by identity, not merely a node with the same value.','Use it when two linked paths may merge into one shared tail.','Shared linked structures, memory graph questions and pointer-alignment interview problems.'],
+'dsa-stack':['A stack follows last-in, first-out order: the latest pushed item is removed first.','Use it when the most recent unfinished action must be handled before older actions.','Function calls, undo history, parsing, browser navigation and depth-first search.'],
+'dsa-queue':['A queue follows first-in, first-out order; a deque supports operations at both ends.','Use it when work must be processed in arrival order or when a moving buffer is required.','Task scheduling, print queues, BFS, message processing and producer-consumer systems.'],
+'dsa-parentheses':['A stack tracks unmatched opening brackets and checks whether closing brackets arrive in the correct order.','Use it whenever nested structures must be validated or expressions must be parsed.','Compiler syntax checking, JSON/XML validation, calculators and code editors.'],
+'dsa-monotonic-stack':['A monotonic stack keeps its values in increasing or decreasing order while removing values that can no longer matter.','Use it to find the next greater/smaller value or compute spans in one linear pass.','Stock span, daily temperatures, histogram area and nearest-smaller-element problems.'],
+'dsa-histogram':['The histogram technique uses a monotonic stack to find the widest rectangle supported by each bar.','Use it when each bar can extend until a smaller height blocks it.','Largest rectangle in histogram, maximal rectangle in binary matrices and chart analysis.'],
+'dsa-min-stack':['A min stack stores extra information so the minimum can be returned without scanning all elements.','Use it when a data structure needs a constant-time query in addition to normal stack operations.','Online minimum tracking, undo structures and design-oriented interviews.'],
+'dsa-priority-queue':['A priority queue removes the item with highest or lowest priority rather than the oldest item.','Use it when the next item must be selected by score, distance, deadline or weight.','Job scheduling, Dijkstra, top-K ranking, event simulation and merging sorted streams.'],
+'dsa-lru':['An LRU cache combines fast key lookup with a list that tracks the most recently used items.','Use it when a bounded cache should discard the least recently accessed item in O(1) time.','Web caches, database caches, operating systems and API response caching.'],
+'dsa-recursion':['Recursion solves a problem by calling the same logic on smaller inputs, with a base case to stop.','Use it when a problem naturally breaks into similar subproblems or hierarchical structures.','Tree traversal, divide-and-conquer, directory walks and mathematical definitions.'],
+'dsa-subsets':['Subset generation explores include/exclude choices for each element.','Use it when every possible selection is relevant and input size is small enough for exponential search.','Feature combinations, subset sum, configuration search and brute-force optimisation.'],
+'dsa-permutations':['Permutations arrange items in different orders; combinations select items without regard to order.','Use them when order or membership choices must be enumerated under constraints.','Scheduling alternatives, test generation, arrangement puzzles and combination-sum tasks.'],
+'dsa-backtracking':['Backtracking builds a candidate, explores it, then undoes the choice when that path cannot finish.','Use it when a search can reject partial solutions early instead of exploring every complete possibility.','Sudoku, N-Queens, word search, route puzzles and constraint satisfaction.'],
+'dsa-nqueens':['N-Queens places queens so no pair shares a row, column or diagonal.','Use it to practise constraint tracking, pruning and systematic search.','Constraint-satisfaction teaching, puzzle solvers and backtracking interviews.'],
+'dsa-sudoku':['A Sudoku solver fills empty cells while checking row, column and box constraints.','Use it to learn how to choose a constrained variable and backtrack safely.','Puzzle-solving software and general constraint-satisfaction problems.'],
+'dsa-word-search':['Grid backtracking explores neighbouring cells while marking the current path as visited.','Use it when a path must match a sequence and cells cannot be reused in one path.','Word games, maze search, board puzzles and spatial pattern matching.'],
+'dsa-tree-traversal':['Tree traversals visit every node in a defined order: preorder, inorder, postorder or level order.','Use the traversal whose visit order matches the information you need to calculate.','Expression trees, hierarchical data, filesystem walks, BST sorting and level-based views.'],
+'dsa-tree-depth':['Depth, height and diameter describe how far nodes are from roots or from each other.','Use these measurements to reason about tree balance, longest paths and recursion depth.','Database indexes, hierarchy analysis, balanced-tree checks and path-length problems.'],
+'dsa-tree-paths':['Tree path algorithms build or evaluate paths from a root to descendants or between nodes.','Use them when the answer depends on a sequence of connected nodes rather than a single node.','Organisation charts, file paths, root-to-leaf sums and route-like tree problems.'],
+'dsa-tree-views':['Tree views group nodes by horizontal distance or depth to show the visible outline or width.','Use them when a tree must be summarised by level, column or boundary.','Visualising hierarchies, tree diagrams and vertical/side-view interview problems.'],
+'dsa-tree-lca':['The lowest common ancestor is the deepest node that is an ancestor of two given nodes.','Use it to find the shared point above two nodes without repeatedly scanning every path.','File-system common folders, organisation charts, XML trees and path queries.'],
+'dsa-tree-construct':['Tree construction rebuilds a tree from traversal orders or other structural information.','Use it when data arrives as traversal sequences but later operations need a connected tree.','Parsing, deserialisation, tree reconstruction exercises and compiler syntax trees.'],
+'dsa-bst':['A binary search tree maintains smaller values on one side and larger values on the other.','Use it for ordered lookup, insertion and deletion when the tree remains reasonably balanced.','Ordered sets/maps, in-memory indexes, predecessor/successor lookup and range queries.'],
+'dsa-bst-successor':['Successor and predecessor find the next or previous value in sorted tree order.','Use them to navigate ordered data without sorting the entire collection again.','Autocomplete ordering, database indexes, range iteration and BST map operations.'],
+'dsa-serialize':['Serialization converts a tree into a storable sequence; deserialization reconstructs the original shape.','Use it when a tree must cross a network, be saved or be copied faithfully.','APIs, caches, persistence, distributed systems and tree-based test fixtures.'],
+'dsa-tree-morris':['Morris traversal temporarily threads tree links to traverse without recursion or an explicit stack.','Use it when constant auxiliary space is a strict requirement and temporary pointer changes are safe.','Space-constrained inorder/preorder traversal problems and advanced interview questions.'],
+'dsa-tree-advanced':['Tree DP combines answers from child subtrees; tries or other tree variants organise prefix or path information.','Use it when a solution depends on information computed from descendants or tree-shaped states.','Hierarchical optimisation, word search, tree independent set and prefix indexing.'],
+'dsa-heaps':['A binary heap is a complete tree that keeps the minimum or maximum at its root.','Use it when repeated access to the current smallest or largest value is needed.','Priority queues, scheduling, heap sort and graph shortest-path algorithms.'],
+'dsa-topk':['Top-K algorithms maintain only the best K values, often with a heap; K-way merge combines sorted sources.','Use them when you need a small ranked result or must merge many sorted streams efficiently.','Search ranking, trending items, log aggregation and merging sorted files.'],
+'dsa-median-stream':['A two-heap design keeps the lower half and upper half balanced to report a running median.','Use it when values arrive over time and the median is requested after each insertion.','Live analytics, monitoring dashboards, streaming statistics and online interview problems.'],
+'dsa-trie':['A trie stores characters along paths so prefix lookup does not repeatedly compare whole words.','Use it when many words share prefixes and fast prefix queries matter.','Autocomplete, spell-checkers, dictionary lookup, IP routing and word games.'],
+'dsa-trie-advanced':['Advanced tries add counts, wildcard paths or bitwise paths to support richer prefix queries.','Use them when a normal hash lookup cannot answer prefix, wildcard or maximum-XOR queries efficiently.','Search suggestions, dictionary filters, XOR optimisation and routing tables.'],
+'dsa-graph-basics':['A graph models entities as vertices and relationships as edges; it may be directed, weighted or disconnected.','Use it when relationships are not naturally a simple line or hierarchy.','Social networks, maps, dependencies, computer networks and recommendation systems.'],
+'dsa-bfs':['Breadth-first search explores a graph layer by layer using a queue.','Use it to find shortest paths in unweighted graphs or the minimum number of steps.','Friend suggestions, maze distances, network hops and level-order traversal.'],
+'dsa-dfs':['Depth-first search explores one path deeply before backtracking, using recursion or an explicit stack.','Use it for reachability, components, cycle checks and exploring all reachable states.','Dependency analysis, maze exploration, graph components and topological algorithms.'],
+'dsa-cycle':['Cycle detection identifies whether a path can return to a previously visited state.','Use it to validate dependencies and distinguish trees/DAGs from cyclic graphs.','Deadlock/dependency analysis, course prerequisites, network routing and graph validation.'],
+'dsa-components':['Connected components group vertices that can reach each other; island counting applies this to grids.','Use it to count separate clusters or determine whether two entities are connected.','Social groups, image segmentation, network clusters and land-region detection.'],
+'dsa-bipartite':['A bipartite graph can be split into two groups with every edge crossing between them.','Use two-colouring to detect odd cycles or model conflicts between two kinds of entities.','Timetable conflicts, matching problems, job-applicant assignment and team grouping.'],
+'dsa-toposort':['Topological sorting orders a directed acyclic graph so every dependency comes before its dependent task.','Use it when tasks have prerequisite relationships and must be scheduled in valid order.','Build systems, course planning, package installation and workflow orchestration.'],
+'dsa-dsu':['Disjoint Set Union tracks groups and merges them efficiently using path compression and union by size/rank.','Use it for repeated connectivity queries where groups only merge over time.','Kruskal MST, network connectivity, account merging and grouping similar records.'],
+'dsa-dijkstra':['Dijkstra repeatedly expands the closest known vertex to compute shortest paths with non-negative edge weights.','Use it when all edge weights are non-negative and shortest routes are required.','Navigation, network routing, delivery routes and weighted state graphs.'],
+'dsa-bellman':['Bellman-Ford relaxes all edges repeatedly and can handle negative edge weights.','Use it when negative edges may exist or when detecting a reachable negative cycle matters.','Currency/arbitrage models, cost optimisation and graphs with penalties.'],
+'dsa-floyd':['Floyd-Warshall computes shortest paths between every pair of vertices using dynamic programming.','Use it when the graph is small enough for O(V^3) work and many all-pairs queries are needed.','Small network routing tables, transitive closure and all-pairs distance matrices.'],
+'dsa-mst':['A minimum spanning tree connects all vertices with the least total edge weight and no cycles.','Use it when every location must be connected as cheaply as possible.','Cable and road layout, power grids, network design and clustering.'],
+'dsa-bridges':['Bridges and articulation points identify edges or vertices whose removal disconnects a graph; SCCs group mutually reachable directed vertices.','Use them to find fragile connections or strongly connected regions.','Network reliability, dependency analysis, compiler graphs and critical infrastructure.'],
+'dsa-graph-grid':['Grid graph search treats each cell as a vertex and often starts BFS from several sources at once.','Use it when distances spread from multiple origins or movement is restricted to neighbouring cells.','Fire spread, infection simulations, nearest-exit maps, image grids and multi-source distance fields.'],
+'dsa-greedy-basics':['A greedy algorithm makes the best-looking local choice and relies on a proof that this choice is globally safe.','Use it when a local decision can be shown to lead to an optimal solution with less state than DP.','Interval selection, coding, scheduling, spanning trees and resource allocation.'],
+'dsa-greedy-intervals':['Interval scheduling sorts activities by a useful boundary, often end time, and selects compatible intervals.','Use it to maximise the number of non-overlapping activities or minimise resource conflicts.','Meeting rooms, booking calendars, CPU tasks and event planning.'],
+'dsa-greedy-jobs':['Job sequencing chooses jobs under deadlines and profits while respecting available time slots.','Use it when tasks have deadlines and each accepted task competes for limited capacity.','Manufacturing slots, service scheduling, assignment and profit-maximising task selection.'],
+'dsa-huffman':['Huffman coding repeatedly combines the least frequent symbols to build an optimal prefix code.','Use it to give common symbols short bit strings and rare symbols longer ones without ambiguity.','Lossless compression, file formats and data transmission.'],
+'dsa-gasstation':['Greedy array problems identify a local reset or best start point using a running balance or choice rule.','Use it when a global feasibility question can be reduced to tracking a cumulative surplus/deficit.','Circular route fuel, partitioning and interview problems with a provable local choice.'],
+'dsa-dp-intro':['Dynamic programming stores answers to overlapping subproblems so each state is solved once.','Use it when recursion repeats the same smaller problem and the state transition is well-defined.','Optimisation, counting ways, sequence comparison, resource planning and path problems.'],
+'dsa-dp-1d':['One-dimensional DP stores the best answer up to a position, often using a small number of previous states.','Use it when each position depends on nearby earlier decisions.','House Robber, stairs, line scheduling and maximum-sum non-adjacent selections.'],
+'dsa-dp-grid':['Grid DP computes each cell from already solved neighbouring cells.','Use it when paths through a grid have restrictions, costs or a count of possible routes.','Robot navigation, minimum-cost paths, obstacle grids and image processing.'],
+'dsa-dp-knapsack':['Knapsack DP tracks the best value for a capacity, distinguishing whether each item can be reused.','Use it when choosing a subset of items under a weight, time or budget limit.','Budget planning, cargo loading, resource allocation and subset optimisation.'],
+'dsa-dp-subset':['Subset-sum DP tracks which totals are reachable using a subset of the input values.','Use it when the goal is to split or select values to reach a target sum.','Equal partition, accounting reconciliation, capacity selection and target-sum questions.'],
+'dsa-dp-lis':['LIS DP finds the longest strictly increasing subsequence, sometimes optimised with binary search.','Use it when order must be preserved while choosing a longest compatible sequence.','Trend analysis, sequence alignment, scheduling and array interview problems.'],
+'dsa-dp-lcs':['LCS compares two sequences and finds the longest subsequence present in both.','Use it when measuring similarity while allowing gaps but preserving order.','Version comparison, diff tools, DNA comparison and text similarity.'],
+'dsa-dp-edit':['Edit distance DP counts the minimum insert, delete and replace operations between strings.','Use it to measure how much one string must change to become another.','Spell-checking, fuzzy search, autocorrect, DNA comparison and text matching.'],
+'dsa-dp-palindrome':['Palindromic DP tracks whether substrings are palindromes or computes an optimal palindromic partition.','Use it when answers depend on symmetric substrings and their smaller ranges.','Text analytics, palindrome partitioning and string interview problems.'],
+'dsa-dp-stock':['Stock DP tracks holding/not-holding states and transaction limits across days.','Use it when decisions depend on previous buy/sell state and constraints.','Trading strategy models, profit optimisation and state-machine DP practice.'],
+'dsa-dp-interval':['Interval DP solves ranges by trying split points and combining smaller intervals.','Use it when the answer for a range depends on how it is divided into smaller ranges.','Matrix-chain multiplication, burst balloons, parsing and optimal merge problems.'],
+'dsa-dp-bitmask':['Bitmask DP encodes a small subset of chosen items as bits in one integer state.','Use it when the state is a subset and the number of items is small enough for 2^N states.','Travelling Salesperson for small N, assignment, scheduling and subset-state optimisation.'],
+'dsa-segment-tree':['A segment tree stores aggregate information over intervals and supports range queries and point/range updates.','Use it when values change and many range queries must remain fast.','Live scoreboards, mutable arrays, frequency/range queries and competitive programming.'],
+'dsa-fenwick':['A Fenwick tree stores partial prefix sums using low-bit arithmetic.','Use it for compact O(log n) prefix-sum queries and point updates.','Dynamic frequency counts, inversion counting and mutable numeric arrays.'],
+'dsa-sparse':['A sparse table precomputes answers for static ranges, commonly minimum or maximum queries.','Use it when the array does not change and many range queries must be answered very quickly.','Static range minimum queries, immutable analytics and competitive programming.'],
+'dsa-ordered':['Ordered sets and maps keep keys sorted while supporting efficient search and updates.','Use them when predecessor, successor, floor, ceiling or sorted iteration is required.','Leaderboards, range indexes, sweep-line algorithms and ordered event processing.'],
+'dsa-randomized':['Randomised algorithms use random choices; amortised analysis studies average cost across operation sequences.','Use them to obtain expected performance or prove that occasional expensive operations stay efficient overall.','Hash tables, reservoir sampling, randomized quicksort, dynamic arrays and streaming samples.'],
+'dsa-mixed':['Mixed practice asks you to recognise a pattern without being told which technique to use.','Use it to build independent problem-solving skills and avoid memorising only topic-labelled solutions.','Online assessments, product-company interviews and timed coding rounds.'],
+'dsa-debug':['Dry runs and edge-case testing trace state and expose bugs that ordinary examples miss.','Use them before submission to verify boundaries, invariants, complexity and unusual inputs.','Code reviews, debugging sessions, online judges and production incident prevention.'],
+'dsa-company':['Timed interview sets combine problem solving, coding, testing and explanation under a time limit.','Use them to practise prioritisation, communication and finishing a correct solution within interview constraints.','Campus placements, online assessments and software engineering interviews.']
+};
+
+// Runnable examples for common interview exercises. Learners can add more cases for every topic.
+const EXERCISES = {
+'dsa-arrays':{title:'Find the largest array element',prompt:'Read n followed by n integers. Print the largest value.',format:'Input: n, then n integers. Output: one integer (the maximum).',tests:[['5\n2 9 1 7 3\n','9'],['1\n-8\n','-8']]},
+'dsa-strings':{title:'Check whether a word is a palindrome',prompt:'Read one word. Print YES if it reads the same forward and backward; otherwise print NO.',format:'Input: one word. Output: YES or NO.',tests:[['madam\n','YES'],['orbit\n','NO']]},
+'dsa-hashing':{title:'Two Sum using a hash map',prompt:'Read n, target, then n integers. Print the 0-based indices of two values adding to target; print -1 if no pair exists.',format:'Input: n target, then n integers. Output: i j or -1.',tests:[['4 9\n2 7 11 15\n','0 1'],['3 20\n1 2 3\n','-1']]},
+'dsa-prefix-sum':{title:'Answer range-sum queries',prompt:'Read n q, then n integers, followed by q pairs l r (1-based, inclusive). Print each range sum on its own line.',format:'Input: n q; array; q lines of l r. Output: q range sums.',tests:[['5 2\n2 4 1 7 3\n1 3\n2 5\n','7\n15'],['3 1\n-2 5 4\n2 3\n','9']]},
+'dsa-two-pointers':{title:'Pair sum in a sorted array',prompt:'Read n target, then a sorted array. Print the 0-based pair indices whose values add to target, or -1.',format:'Input: n target; n sorted integers. Output: i j or -1.',tests:[['5 9\n1 2 4 7 11\n','1 3'],['4 20\n1 3 5 8\n','-1']]},
+'dsa-sliding-window':{title:'Maximum sum of a fixed-size window',prompt:'Read n k and n integers. Print the largest sum among all contiguous windows of size k.',format:'Input: n k; n integers. Output: one integer.',tests:[['6 3\n2 1 5 1 3 2\n','9'],['4 2\n-5 -2 -3 -1\n','-4']]},
+'dsa-bit':{title:'Find the single non-duplicate number',prompt:'Read n and n integers where every value appears twice except one. Print the value that appears once.',format:'Input: n; n integers. Output: one integer.',tests:[['5\n4 1 2 1 2\n','4'],['1\n-7\n','-7']]},
+'dsa-math':{title:'Greatest common divisor',prompt:'Read two integers and print their non-negative GCD using Euclid’s algorithm.',format:'Input: two integers. Output: GCD.',tests:[['18 24\n','6'],['0 9\n','9']]},
+'dsa-linear-search':{title:'Find the first target index',prompt:'Read n target, then n integers. Print the first 0-based index of target, or -1.',format:'Input: n target; n integers. Output: index or -1.',tests:[['5 7\n2 7 4 7 9\n','1'],['3 5\n1 2 3\n','-1']]},
+'dsa-binary-search':{title:'Binary search',prompt:'Read n target and a sorted array. Print the 0-based index of target, or -1.',format:'Input: n target; n sorted integers. Output: index or -1.',tests:[['6 8\n1 3 5 8 10 13\n','3'],['4 6\n1 2 3 4\n','-1']]},
+'dsa-binary-answer':{title:'Minimum feasible capacity',prompt:'Read n days and n package weights in order. Print the minimum ship capacity needed to ship all packages within the given days.',format:'Input: n days; n positive weights. Output: minimum capacity.',tests:[['5 3\n1 2 3 4 5\n','6'],['3 1\n3 2 2\n','7']]},
+'dsa-bubble':{title:'Sort an array with bubble sort',prompt:'Read n and n integers. Sort them in ascending order and print the values separated by spaces.',format:'Input: n; n integers. Output: sorted sequence.',tests:[['5\n5 1 4 2 8\n','1 2 4 5 8'],['3\n-1 0 -5\n','-5 -1 0']]},
+'dsa-selection':{title:'Sort an array with selection sort',prompt:'Read n and n integers. Sort them in ascending order and print the values separated by spaces.',format:'Input: n; n integers. Output: sorted sequence.',tests:[['5\n5 1 4 2 8\n','1 2 4 5 8'],['3\n-1 0 -5\n','-5 -1 0']]},
+'dsa-insertion':{title:'Sort an array with insertion sort',prompt:'Read n and n integers. Sort them in ascending order and print the values separated by spaces.',format:'Input: n; n integers. Output: sorted sequence.',tests:[['5\n5 1 4 2 8\n','1 2 4 5 8'],['3\n-1 0 -5\n','-5 -1 0']]},
+'dsa-merge':{title:'Sort an array with merge sort',prompt:'Read n and n integers. Sort them in ascending order and print the values separated by spaces.',format:'Input: n; n integers. Output: sorted sequence.',tests:[['5\n5 1 4 2 8\n','1 2 4 5 8'],['3\n-1 0 -5\n','-5 -1 0']]},
+'dsa-quick':{title:'Sort an array with quick sort',prompt:'Read n and n integers. Sort them in ascending order and print the values separated by spaces.',format:'Input: n; n integers. Output: sorted sequence.',tests:[['5\n5 1 4 2 8\n','1 2 4 5 8'],['3\n-1 0 -5\n','-5 -1 0']]},
+'dsa-counting-radix':{title:'Sort non-negative integers',prompt:'Read n and n non-negative integers. Sort them in ascending order and print the values separated by spaces. Try counting sort or radix sort.',format:'Input: n; n non-negative integers. Output: sorted sequence.',tests:[['6\n170 45 75 90 802 24\n','24 45 75 90 170 802'],['4\n0 0 3 1\n','0 0 1 3']]},
+'dsa-parentheses':{title:'Validate balanced brackets',prompt:'Read one bracket string containing (), [] and {}. Print YES if brackets are balanced and correctly nested, otherwise NO.',format:'Input: one bracket string. Output: YES or NO.',tests:[['{[()]}\n','YES'],['([)]\n','NO']]},
+'dsa-monotonic-stack':{title:'Next greater element to the right',prompt:'Read n and n integers. For each value print the first greater value to its right, or -1 if none exists.',format:'Input: n; n integers. Output: n answers.',tests:[['4\n4 5 2 10\n','5 10 10 -1'],['3\n3 2 1\n','-1 -1 -1']]},
+'dsa-histogram':{title:'Largest rectangle in a histogram',prompt:'Read n and n bar heights. Print the largest rectangle area.',format:'Input: n; n non-negative heights. Output: one integer.',tests:[['6\n2 1 5 6 2 3\n','10'],['4\n2 2 2 2\n','8']]},
+'dsa-recursion':{title:'Factorial using recursion',prompt:'Read a non-negative integer n and print n factorial. Assume n is at most 12.',format:'Input: n. Output: n!.',tests:[['5\n','120'],['0\n','1']]},
+'dsa-dp-1d':{title:'House Robber',prompt:'Read n and n non-negative house values. Print the maximum amount that can be collected without taking adjacent houses.',format:'Input: n; n values. Output: maximum amount.',tests:[['4\n2 7 9 3\n','11'],['3\n2 1 1\n','3']]},
+'dsa-dp-knapsack':{title:'0/1 Knapsack',prompt:'Read n capacity, then n weights and n values. Print the maximum value achievable without exceeding capacity. Each item can be chosen once.',format:'Input: n capacity; n weights; n values. Output: maximum value.',tests:[['3 5\n2 3 4\n4 5 6\n','9'],['2 3\n4 5\n8 9\n','0']]}
+};
+
+// Topic-specific starter problems and sample test cases for the rest of the roadmap.
+Object.assign(EXERCISES, {
+  "dsa-fast-slow": {
+    "title": "Find the middle element",
+    "prompt": "Read n and n integers. Print the middle value; for an even number of values, print the second middle value. Think of slow and fast pointers moving through a linked sequence.",
+    "format": "Input: n, then n integers. Output: the middle value (second middle for even n).",
+    "tests": [
+      [
+        "5\n1 2 3 4 5\n",
+        "3"
+      ],
+      [
+        "4\n8 6 4 2\n",
+        "4"
+      ]
+    ]
+  },
+  "dsa-matrix": {
+    "title": "Calculate each row sum",
+    "prompt": "Read a matrix with r rows and c columns. Print the sum of each row on a separate line.",
+    "format": "Input: r c, followed by r*c integers. Output: r row sums.",
+    "tests": [
+      [
+        "2 3\n1 2 3\n4 5 6\n",
+        "6\n15"
+      ],
+      [
+        "1 2\n-2 5\n",
+        "3"
+      ]
+    ]
+  },
+  "dsa-intervals": {
+    "title": "Merge overlapping intervals",
+    "prompt": "Read n intervals. Merge every overlapping interval and print the merged intervals in ascending order by start.",
+    "format": "Input: n, then n lines containing start end. Output: one merged start end pair per line.",
+    "tests": [
+      [
+        "4\n1 3\n2 6\n8 10\n15 18\n",
+        "1 6\n8 10\n15 18"
+      ],
+      [
+        "3\n1 4\n4 5\n7 9\n",
+        "1 5\n7 9"
+      ]
+    ]
+  },
+  "dsa-singly-list": {
+    "title": "Build and print a singly linked list",
+    "prompt": "Read n values, append them to a singly linked list, then read x and append x. Print the list from head to tail.",
+    "format": "Input: n, n values, then x. Output: n+1 values in order.",
+    "tests": [
+      [
+        "3\n10 20 30\n40\n",
+        "10 20 30 40"
+      ],
+      [
+        "0\n\n7\n",
+        "7"
+      ]
+    ]
+  },
+  "dsa-doubly-list": {
+    "title": "Traverse a doubly linked list backwards",
+    "prompt": "Read n values, link each node to its previous and next node, then print the values from tail to head.",
+    "format": "Input: n followed by n values. Output: values in reverse order.",
+    "tests": [
+      [
+        "4\n1 2 3 4\n",
+        "4 3 2 1"
+      ],
+      [
+        "1\n9\n",
+        "9"
+      ]
+    ]
+  },
+  "dsa-reverse-list": {
+    "title": "Reverse a linked list",
+    "prompt": "Read n values and print them in reverse order, as if reversing the next pointers of a singly linked list.",
+    "format": "Input: n followed by n values. Output: reversed sequence.",
+    "tests": [
+      [
+        "5\n1 2 3 4 5\n",
+        "5 4 3 2 1"
+      ],
+      [
+        "1\n8\n",
+        "8"
+      ]
+    ]
+  },
+  "dsa-merge-list": {
+    "title": "Merge two sorted linked lists",
+    "prompt": "Read two sorted lists and merge them into one sorted sequence without changing the order of equal values.",
+    "format": "Input: n m, then n sorted values and m sorted values. Output: merged sorted sequence.",
+    "tests": [
+      [
+        "3 3\n1 4 7\n2 3 8\n",
+        "1 2 3 4 7 8"
+      ],
+      [
+        "0 2\n\n-1 5\n",
+        "-1 5"
+      ]
+    ]
+  },
+  "dsa-list-cycle": {
+    "title": "Detect a linked-list cycle",
+    "prompt": "Read n and pos, then n node values. The last node points to node pos (0-based); pos=-1 means no cycle. Print YES or NO.",
+    "format": "Input: n pos, then n values. Output: YES if a cycle exists, otherwise NO.",
+    "tests": [
+      [
+        "4 1\n10 20 30 40\n",
+        "YES"
+      ],
+      [
+        "3 -1\n1 2 3\n",
+        "NO"
+      ]
+    ]
+  },
+  "dsa-list-intersection": {
+    "title": "Find the first shared linked-list node",
+    "prompt": "Two linked lists have separate prefixes and then share the same tail nodes. Read prefix lengths n and m, shared-tail length k, then A prefix, B prefix and shared tail. Print the first shared-tail value, or -1 if k=0.",
+    "format": "Input: n m k, then n A-prefix values, m B-prefix values and k shared-tail values. Output: first shared value or -1.",
+    "tests": [
+      [
+        "2 1 2\n1 2\n3\n8 9\n",
+        "8"
+      ],
+      [
+        "1 1 0\n4\n5\n",
+        "-1"
+      ]
+    ]
+  },
+  "dsa-stack": {
+    "title": "Use a stack to reverse input order",
+    "prompt": "Read n values, push them onto a stack, then pop and print all values. This demonstrates last-in, first-out order.",
+    "format": "Input: n followed by n values. Output: values in reverse order.",
+    "tests": [
+      [
+        "4\n1 2 3 4\n",
+        "4 3 2 1"
+      ],
+      [
+        "3\n7 7 2\n",
+        "2 7 7"
+      ]
+    ]
+  },
+  "dsa-queue": {
+    "title": "Use a queue in FIFO order",
+    "prompt": "Read n values, enqueue them, then dequeue and print each value. The output should preserve insertion order.",
+    "format": "Input: n followed by n values. Output: values in original order.",
+    "tests": [
+      [
+        "4\n1 2 3 4\n",
+        "1 2 3 4"
+      ],
+      [
+        "3\n8 8 2\n",
+        "8 8 2"
+      ]
+    ]
+  },
+  "dsa-min-stack": {
+    "title": "Track the minimum after every push",
+    "prompt": "Read n values. Push each value onto a min-stack and print the current minimum after each push.",
+    "format": "Input: n followed by n values. Output: n running minimum values.",
+    "tests": [
+      [
+        "5\n3 5 2 1 4\n",
+        "3 3 2 1 1"
+      ],
+      [
+        "3\n-2 -5 0\n",
+        "-2 -5 -5"
+      ]
+    ]
+  },
+  "dsa-priority-queue": {
+    "title": "Print the k largest values",
+    "prompt": "Read n and k, then n integers. Use a priority queue/heap to print the k largest values in descending order.",
+    "format": "Input: n k, then n integers. Output: k largest values descending.",
+    "tests": [
+      [
+        "5 3\n4 1 9 2 7\n",
+        "9 7 4"
+      ],
+      [
+        "4 2\n-1 -5 3 0\n",
+        "3 0"
+      ]
+    ]
+  },
+  "dsa-lru": {
+    "title": "Simulate an LRU cache",
+    "prompt": "Implement a least-recently-used cache. Read capacity and q commands: put key value or get key. Print each get result, or -1 for a missing key.",
+    "format": "Input: capacity q, then q command lines. Output: one result per get command.",
+    "tests": [
+      [
+        "2 6\nput 1 10\nput 2 20\nget 1\nput 3 30\nget 2\nget 3\n",
+        "10\n-1\n30"
+      ],
+      [
+        "1 3\nput 5 8\nget 5\nget 2\n",
+        "8\n-1"
+      ]
+    ]
+  },
+  "dsa-subsets": {
+    "title": "Count all subsets",
+    "prompt": "Read n distinct values. Print the number of possible subsets, including the empty set. There are 2^n subsets.",
+    "format": "Input: n. Output: 2^n.",
+    "tests": [
+      [
+        "3\n",
+        "8"
+      ],
+      [
+        "0\n",
+        "1"
+      ]
+    ]
+  },
+  "dsa-permutations": {
+    "title": "Count permutations",
+    "prompt": "Read n distinct items and print the number of possible arrangements (n factorial).",
+    "format": "Input: n (0 <= n <= 12). Output: n!.",
+    "tests": [
+      [
+        "3\n",
+        "6"
+      ],
+      [
+        "0\n",
+        "1"
+      ]
+    ]
+  },
+  "dsa-backtracking": {
+    "title": "Check whether a subset reaches the target",
+    "prompt": "Read n and target followed by n positive integers. Use backtracking to decide whether any subset sums exactly to target. Print YES or NO.",
+    "format": "Input: n target, then n positive integers. Output: YES or NO.",
+    "tests": [
+      [
+        "4 9\n2 7 4 3\n",
+        "YES"
+      ],
+      [
+        "3 10\n1 2 3\n",
+        "NO"
+      ]
+    ]
+  },
+  "dsa-nqueens": {
+    "title": "Count N-Queens solutions",
+    "prompt": "Read n and print the number of ways to place n queens on an n by n chessboard so none attack one another.",
+    "format": "Input: n (1 <= n <= 10). Output: solution count.",
+    "tests": [
+      [
+        "4\n",
+        "2"
+      ],
+      [
+        "2\n",
+        "0"
+      ]
+    ]
+  },
+  "dsa-sudoku": {
+    "title": "Sudoku Solver",
+    "prompt": "Read a 9x9 Sudoku puzzle where 0 means empty. Fill the board using backtracking and print the completed grid. The sample puzzle has one solution.",
+    "format": "Input: 9 lines of 9 digits (0 means empty). Output: solved 9x9 grid.",
+    "tests": [
+      [
+        "5 3 0 0 7 0 0 0 0\n6 0 0 1 9 5 0 0 0\n0 9 8 0 0 0 0 6 0\n8 0 0 0 6 0 0 0 3\n4 0 0 8 0 3 0 0 1\n7 0 0 0 2 0 0 0 6\n0 6 0 0 0 0 2 8 0\n0 0 0 4 1 9 0 0 5\n0 0 0 0 8 0 0 7 9\n",
+        "5 3 4 6 7 8 9 1 2\n6 7 2 1 9 5 3 4 8\n1 9 8 3 4 2 5 6 7\n8 5 9 7 6 1 4 2 3\n4 2 6 8 5 3 7 9 1\n7 1 3 9 2 4 8 5 6\n9 6 1 5 3 7 2 8 4\n2 8 7 4 1 9 6 3 5\n3 4 5 2 8 6 1 7 9"
+      ]
+    ]
+  },
+  "dsa-word-search": {
+    "title": "Find a word in a character grid",
+    "prompt": "Read r and c, then r*c letters and a word. Move horizontally or vertically without reusing a cell. Print YES if the word exists.",
+    "format": "Input: r c, grid letters, then word. Output: YES or NO.",
+    "tests": [
+      [
+        "2 3\nA B C\nD E F\nABE\n",
+        "YES"
+      ],
+      [
+        "2 3\nA B C\nD E F\nABF\n",
+        "NO"
+      ]
+    ]
+  },
+  "dsa-tree-traversal": {
+    "title": "Print BST inorder traversal",
+    "prompt": "Read n values, insert them into a binary search tree, then print the inorder traversal (which is sorted).",
+    "format": "Input: n followed by n values. Output: inorder sequence.",
+    "tests": [
+      [
+        "5\n5 3 7 2 4\n",
+        "2 3 4 5 7"
+      ],
+      [
+        "3\n2 1 3\n",
+        "1 2 3"
+      ]
+    ]
+  },
+  "dsa-tree-depth": {
+    "title": "Find the height of a binary tree",
+    "prompt": "Read n level-order values for a complete-array tree; -1 represents a missing node. Print the height in number of nodes.",
+    "format": "Input: n followed by n level-order values. Output: tree height.",
+    "tests": [
+      [
+        "7\n1 2 3 4 5 6 7\n",
+        "3"
+      ],
+      [
+        "3\n1 2 -1\n",
+        "2"
+      ]
+    ]
+  },
+  "dsa-tree-paths": {
+    "title": "Check for a root-to-leaf path sum",
+    "prompt": "Read n level-order values (-1 means missing), then a target. Print YES if any root-to-leaf path sums to target.",
+    "format": "Input: n, level-order values, then target. Output: YES or NO.",
+    "tests": [
+      [
+        "7\n5 4 8 11 -1 13 4\n20\n",
+        "YES"
+      ],
+      [
+        "3\n1 2 3\n10\n",
+        "NO"
+      ]
+    ]
+  },
+  "dsa-tree-views": {
+    "title": "Print the right side view",
+    "prompt": "Read n level-order values of a complete binary tree. Print the last node visible at each depth (right side view).",
+    "format": "Input: n followed by n level-order values. Output: right-view values.",
+    "tests": [
+      [
+        "7\n1 2 3 4 5 6 7\n",
+        "1 3 7"
+      ],
+      [
+        "3\n1 2 3\n",
+        "1 3"
+      ]
+    ]
+  },
+  "dsa-tree-lca": {
+    "title": "Find the lowest common ancestor in a BST",
+    "prompt": "Read n values to insert into a BST, then two target values a and b. Print their lowest common ancestor value.",
+    "format": "Input: n, n BST values, then a b. Output: LCA value.",
+    "tests": [
+      [
+        "7\n6 2 8 0 4 7 9\n2 8\n",
+        "6"
+      ],
+      [
+        "7\n6 2 8 0 4 7 9\n0 4\n",
+        "2"
+      ]
+    ]
+  },
+  "dsa-tree-construct": {
+    "title": "Build a tree from traversals",
+    "prompt": "Read n, preorder traversal and inorder traversal of a tree with distinct values. Reconstruct the tree and print its postorder traversal.",
+    "format": "Input: n, n preorder values, n inorder values. Output: postorder sequence.",
+    "tests": [
+      [
+        "3\n1 2 3\n2 1 3\n",
+        "2 3 1"
+      ],
+      [
+        "1\n9\n9\n",
+        "9"
+      ]
+    ]
+  },
+  "dsa-bst": {
+    "title": "Search for a value in a BST",
+    "prompt": "Read n values to insert into a BST, then a target. Print FOUND if it exists, otherwise NOT FOUND.",
+    "format": "Input: n, n values, then target. Output: FOUND or NOT FOUND.",
+    "tests": [
+      [
+        "5\n5 3 7 2 4\n7\n",
+        "FOUND"
+      ],
+      [
+        "3\n2 1 3\n8\n",
+        "NOT FOUND"
+      ]
+    ]
+  },
+  "dsa-bst-successor": {
+    "title": "Find the inorder successor",
+    "prompt": "Read n values to insert into a BST, then x. Print the smallest value strictly greater than x, or -1 if none exists.",
+    "format": "Input: n, n values, then x. Output: successor or -1.",
+    "tests": [
+      [
+        "5\n5 3 7 2 4\n4\n",
+        "5"
+      ],
+      [
+        "3\n2 1 3\n3\n",
+        "-1"
+      ]
+    ]
+  },
+  "dsa-serialize": {
+    "title": "Serialize a binary tree",
+    "prompt": "Read n values in complete-tree array order; -1 means a missing node. Print preorder serialization using # for null children.",
+    "format": "Input: n followed by n level-order values. Output: comma-separated preorder with # null markers.",
+    "tests": [
+      [
+        "3\n1 2 3\n",
+        "1,2,#,#,3,#,#"
+      ],
+      [
+        "1\n5\n",
+        "5,#,#"
+      ]
+    ]
+  },
+  "dsa-tree-morris": {
+    "title": "Morris inorder traversal",
+    "prompt": "Read n values, insert them into a BST and print inorder traversal. Try Morris traversal, which uses O(1) auxiliary space.",
+    "format": "Input: n followed by n values. Output: inorder sequence.",
+    "tests": [
+      [
+        "5\n5 3 7 2 4\n",
+        "2 3 4 5 7"
+      ],
+      [
+        "3\n2 1 3\n",
+        "1 2 3"
+      ]
+    ]
+  },
+  "dsa-tree-advanced": {
+    "title": "Maximum sum with no adjacent tree nodes",
+    "prompt": "Read n complete-tree level-order values; -1 means missing. Select nodes so no parent and child are both selected, and print the maximum sum.",
+    "format": "Input: n followed by n level-order values. Output: maximum sum.",
+    "tests": [
+      [
+        "7\n3 2 3 -1 3 -1 1\n",
+        "7"
+      ],
+      [
+        "1\n5\n",
+        "5"
+      ]
+    ]
+  },
+  "dsa-heaps": {
+    "title": "Build a min-heap and remove all values",
+    "prompt": "Read n integers. Build a min-heap, repeatedly remove its minimum and print values in ascending order.",
+    "format": "Input: n followed by n integers. Output: sorted ascending sequence.",
+    "tests": [
+      [
+        "5\n4 1 9 2 7\n",
+        "1 2 4 7 9"
+      ],
+      [
+        "3\n0 -2 5\n",
+        "-2 0 5"
+      ]
+    ]
+  },
+  "dsa-topk": {
+    "title": "Find the top k frequent values",
+    "prompt": "Read n and k followed by n integers. Print the k most frequent values, ordered by frequency descending and then value ascending for ties.",
+    "format": "Input: n k, then n integers. Output: k values.",
+    "tests": [
+      [
+        "6 2\n1 1 1 2 2 3\n",
+        "1 2"
+      ],
+      [
+        "5 1\n4 4 2 2 2\n",
+        "2"
+      ]
+    ]
+  },
+  "dsa-median-stream": {
+    "title": "Running median of a stream",
+    "prompt": "Read n values. After each insertion, print the median of all values seen so far. For an even count, print the average of the two middle values.",
+    "format": "Input: n followed by n integers. Output: n medians (integer or .5).",
+    "tests": [
+      [
+        "3\n1 5 2\n",
+        "1 3 2"
+      ],
+      [
+        "5\n5 15 1 3 8\n",
+        "5 10 5 4 5"
+      ]
+    ]
+  },
+  "dsa-trie": {
+    "title": "Count words with a given prefix",
+    "prompt": "Read n words, then a prefix. Insert words into a trie and print how many start with that prefix.",
+    "format": "Input: n, n words, then prefix. Output: count.",
+    "tests": [
+      [
+        "5\napple app ape bat apply\nap\n",
+        "4"
+      ],
+      [
+        "3\ncat dog cow\nca\n",
+        "1"
+      ]
+    ]
+  },
+  "dsa-trie-advanced": {
+    "title": "Autocomplete words from a prefix",
+    "prompt": "Read n words, then a prefix. Print all matching words in lexicographic order, one per line.",
+    "format": "Input: n, n words, then prefix. Output: matching words sorted.",
+    "tests": [
+      [
+        "5\napple app ape bat apply\nap\n",
+        "ape\napp\napple\napply"
+      ],
+      [
+        "3\ncat dog cow\nzz\n",
+        ""
+      ]
+    ]
+  },
+  "dsa-graph-basics": {
+    "title": "Calculate vertex degrees",
+    "prompt": "Read an undirected graph with n vertices labelled 0..n-1 and m edges. Print the degree of each vertex.",
+    "format": "Input: n m, then m undirected edges. Output: n degree values, one per line.",
+    "tests": [
+      [
+        "4 3\n0 1\n1 2\n1 3\n",
+        "1\n3\n1\n1"
+      ],
+      [
+        "3 0\n",
+        "0\n0\n0"
+      ]
+    ]
+  },
+  "dsa-bfs": {
+    "title": "Breadth-first traversal",
+    "prompt": "Read an undirected graph, a start vertex and its edges. Visit neighbours in ascending order and print BFS order.",
+    "format": "Input: n m start, then m edges (0-based). Output: BFS order.",
+    "tests": [
+      [
+        "5 4 0\n0 1\n0 2\n1 3\n2 4\n",
+        "0 1 2 3 4"
+      ],
+      [
+        "3 1 2\n0 1\n",
+        "2"
+      ]
+    ]
+  },
+  "dsa-dfs": {
+    "title": "Depth-first traversal",
+    "prompt": "Read an undirected graph and start vertex. Visit neighbours in ascending order and print recursive DFS order.",
+    "format": "Input: n m start, then m edges (0-based). Output: DFS order.",
+    "tests": [
+      [
+        "5 4 0\n0 1\n0 2\n1 3\n2 4\n",
+        "0 1 3 2 4"
+      ],
+      [
+        "3 1 2\n0 1\n",
+        "2"
+      ]
+    ]
+  },
+  "dsa-cycle": {
+    "title": "Detect a cycle in an undirected graph",
+    "prompt": "Read n, m and m undirected edges (vertices 0..n-1). Print YES if any cycle exists, otherwise NO.",
+    "format": "Input: n m followed by m edges. Output: YES or NO.",
+    "tests": [
+      [
+        "3 3\n0 1\n1 2\n2 0\n",
+        "YES"
+      ],
+      [
+        "4 2\n0 1\n2 3\n",
+        "NO"
+      ]
+    ]
+  },
+  "dsa-components": {
+    "title": "Count connected components",
+    "prompt": "Read an undirected graph with vertices 0..n-1. Print the number of connected components.",
+    "format": "Input: n m followed by m edges. Output: component count.",
+    "tests": [
+      [
+        "5 3\n0 1\n1 2\n3 4\n",
+        "2"
+      ],
+      [
+        "3 0\n",
+        "3"
+      ]
+    ]
+  },
+  "dsa-bipartite": {
+    "title": "Check whether a graph is bipartite",
+    "prompt": "Read an undirected graph. Print YES if its vertices can be coloured with two colours so every edge joins different colours.",
+    "format": "Input: n m followed by m edges. Output: YES or NO.",
+    "tests": [
+      [
+        "4 4\n0 1\n1 2\n2 3\n3 0\n",
+        "YES"
+      ],
+      [
+        "3 3\n0 1\n1 2\n2 0\n",
+        "NO"
+      ]
+    ]
+  },
+  "dsa-toposort": {
+    "title": "Topologically sort a directed graph",
+    "prompt": "Read a DAG with vertices 0..n-1. Print a topological order. These sample graphs have a unique valid order.",
+    "format": "Input: n m, then m directed edges. Output: topological order.",
+    "tests": [
+      [
+        "4 3\n0 1\n1 2\n2 3\n",
+        "0 1 2 3"
+      ],
+      [
+        "3 2\n0 1\n0 2\n",
+        "0 1 2"
+      ]
+    ]
+  },
+  "dsa-dsu": {
+    "title": "Count components using Disjoint Set Union",
+    "prompt": "Read n and m undirected edges. Use union-find to merge endpoints and print the number of remaining components.",
+    "format": "Input: n m followed by m edges. Output: component count.",
+    "tests": [
+      [
+        "5 3\n0 1\n1 2\n3 4\n",
+        "2"
+      ],
+      [
+        "4 0\n",
+        "4"
+      ]
+    ]
+  },
+  "dsa-dijkstra": {
+    "title": "Shortest path with Dijkstra",
+    "prompt": "Read an undirected weighted graph, source and target. All edge weights are non-negative. Print the shortest distance or -1 if unreachable.",
+    "format": "Input: n m source target, then m lines u v weight. Output: distance or -1.",
+    "tests": [
+      [
+        "5 5 0 4\n0 1 2\n1 2 3\n0 2 10\n2 4 2\n1 4 10\n",
+        "7"
+      ],
+      [
+        "3 1 0 2\n0 1 4\n",
+        "-1"
+      ]
+    ]
+  },
+  "dsa-bellman": {
+    "title": "Shortest path with Bellman-Ford",
+    "prompt": "Read a directed weighted graph, source and target. Negative edges are allowed but there is no reachable negative cycle. Print shortest distance or -1.",
+    "format": "Input: n m source target, then m lines u v weight. Output: distance or -1.",
+    "tests": [
+      [
+        "5 5 0 4\n0 1 4\n0 2 5\n1 2 -2\n2 3 3\n3 4 1\n",
+        "6"
+      ],
+      [
+        "3 1 0 2\n0 1 2\n",
+        "-1"
+      ]
+    ]
+  },
+  "dsa-floyd": {
+    "title": "All-pairs shortest paths",
+    "prompt": "Read a directed weighted graph and print the shortest-distance matrix using Floyd-Warshall. Print -1 for unreachable pairs.",
+    "format": "Input: n m, then m lines u v weight. Output: n rows of n distances.",
+    "tests": [
+      [
+        "3 3\n0 1 4\n1 2 2\n0 2 10\n",
+        "0 4 6\n-1 0 2\n-1 -1 0"
+      ],
+      [
+        "2 1\n0 1 5\n",
+        "0 5\n-1 0"
+      ]
+    ]
+  },
+  "dsa-mst": {
+    "title": "Minimum spanning tree cost",
+    "prompt": "Read an undirected weighted graph. Print the total weight of a minimum spanning tree, or -1 if the graph is disconnected.",
+    "format": "Input: n m, then m lines u v weight. Output: MST total weight or -1.",
+    "tests": [
+      [
+        "4 5\n0 1 1\n1 2 2\n2 3 3\n0 3 10\n0 2 5\n",
+        "6"
+      ],
+      [
+        "3 1\n0 1 2\n",
+        "-1"
+      ]
+    ]
+  },
+  "dsa-bridges": {
+    "title": "Count bridges in an undirected graph",
+    "prompt": "Read an undirected graph and print how many edges are bridges. A bridge is an edge whose removal increases the number of connected components.",
+    "format": "Input: n m followed by m edges. Output: bridge count.",
+    "tests": [
+      [
+        "4 3\n0 1\n1 2\n2 3\n",
+        "3"
+      ],
+      [
+        "3 3\n0 1\n1 2\n2 0\n",
+        "0"
+      ]
+    ]
+  },
+  "dsa-graph-grid": {
+    "title": "Count islands in a grid",
+    "prompt": "Read a grid of 0s and 1s. Count 4-directionally connected groups of 1s.",
+    "format": "Input: rows cols, followed by grid values. Output: island count.",
+    "tests": [
+      [
+        "3 3\n1 1 0\n0 1 0\n1 0 1\n",
+        "3"
+      ],
+      [
+        "2 2\n0 0\n0 0\n",
+        "0"
+      ]
+    ]
+  },
+  "dsa-greedy-basics": {
+    "title": "Select the maximum activities",
+    "prompt": "Read n start/end intervals. Select the maximum number of non-overlapping activities; an activity may start when the previous one ends.",
+    "format": "Input: n followed by n start end pairs. Output: maximum count.",
+    "tests": [
+      [
+        "4\n1 2\n2 3\n3 4\n1 4\n",
+        "3"
+      ],
+      [
+        "3\n1 5\n2 3\n4 6\n",
+        "2"
+      ]
+    ]
+  },
+  "dsa-greedy-intervals": {
+    "title": "Count merged time blocks",
+    "prompt": "Read n intervals and merge all overlapping or touching intervals. Print how many merged intervals remain.",
+    "format": "Input: n followed by n start end pairs. Output: merged interval count.",
+    "tests": [
+      [
+        "4\n1 3\n2 6\n8 10\n15 18\n",
+        "3"
+      ],
+      [
+        "3\n1 4\n4 5\n5 8\n",
+        "1"
+      ]
+    ]
+  },
+  "dsa-greedy-jobs": {
+    "title": "Maximum profit from unit-time jobs",
+    "prompt": "Each job takes one time unit and has a deadline and profit. Schedule at most one job per slot to maximise total profit.",
+    "format": "Input: n followed by n deadline profit pairs. Output: maximum profit.",
+    "tests": [
+      [
+        "4\n2 100\n1 19\n2 27\n1 25\n",
+        "127"
+      ],
+      [
+        "3\n1 10\n1 20\n1 30\n",
+        "30"
+      ]
+    ]
+  },
+  "dsa-huffman": {
+    "title": "Huffman merge cost",
+    "prompt": "Read n symbol frequencies. Repeatedly merge the two smallest frequencies and add their sum to the total cost. Print the total cost.",
+    "format": "Input: n followed by n positive frequencies. Output: total merge cost.",
+    "tests": [
+      [
+        "4\n5 9 12 13\n",
+        "75"
+      ],
+      [
+        "1\n7\n",
+        "0"
+      ]
+    ]
+  },
+  "dsa-gasstation": {
+    "title": "Find the circular gas-station start",
+    "prompt": "Read n, then n gas amounts and n travel costs. Print a valid starting station index (0-based), or -1 if no full circuit is possible.",
+    "format": "Input: n, gas array, cost array. Output: start index or -1.",
+    "tests": [
+      [
+        "5\n1 2 3 4 5\n3 4 5 1 2\n",
+        "3"
+      ],
+      [
+        "3\n2 3 4\n3 4 3\n",
+        "-1"
+      ]
+    ]
+  },
+  "dsa-dp-intro": {
+    "title": "Fibonacci using dynamic programming",
+    "prompt": "Read n and print the nth Fibonacci number using memoisation or tabulation. Define F(0)=0 and F(1)=1.",
+    "format": "Input: n (0 <= n <= 45). Output: F(n).",
+    "tests": [
+      [
+        "7\n",
+        "13"
+      ],
+      [
+        "0\n",
+        "0"
+      ]
+    ]
+  },
+  "dsa-dp-grid": {
+    "title": "Minimum path sum in a grid",
+    "prompt": "Read an r by c grid of costs. Start at the top-left and reach the bottom-right moving only right or down. Print the minimum path sum.",
+    "format": "Input: r c followed by r*c costs. Output: minimum path sum.",
+    "tests": [
+      [
+        "3 3\n1 3 1\n1 5 1\n4 2 1\n",
+        "7"
+      ],
+      [
+        "1 1\n-2\n",
+        "-2"
+      ]
+    ]
+  },
+  "dsa-dp-subset": {
+    "title": "Subset sum decision",
+    "prompt": "Read n and target followed by n non-negative integers. Print YES if some subset sums to target, otherwise NO.",
+    "format": "Input: n target, then n integers. Output: YES or NO.",
+    "tests": [
+      [
+        "4 9\n3 4 5 6\n",
+        "YES"
+      ],
+      [
+        "3 10\n1 2 3\n",
+        "NO"
+      ]
+    ]
+  },
+  "dsa-dp-lis": {
+    "title": "Length of the longest increasing subsequence",
+    "prompt": "Read n and n integers. Print the length of the longest strictly increasing subsequence.",
+    "format": "Input: n followed by n integers. Output: LIS length.",
+    "tests": [
+      [
+        "8\n10 9 2 5 3 7 101 18\n",
+        "4"
+      ],
+      [
+        "4\n4 4 4 4\n",
+        "1"
+      ]
+    ]
+  },
+  "dsa-dp-lcs": {
+    "title": "Longest common subsequence length",
+    "prompt": "Read two strings and print the length of their longest common subsequence.",
+    "format": "Input: two strings. Output: LCS length.",
+    "tests": [
+      [
+        "abcde ace\n",
+        "3"
+      ],
+      [
+        "abc def\n",
+        "0"
+      ]
+    ]
+  },
+  "dsa-dp-edit": {
+    "title": "Edit distance between two strings",
+    "prompt": "Read two strings and print the minimum number of insertions, deletions or substitutions needed to convert the first into the second.",
+    "format": "Input: two strings. Output: edit distance.",
+    "tests": [
+      [
+        "horse ros\n",
+        "3"
+      ],
+      [
+        "abc abc\n",
+        "0"
+      ]
+    ]
+  },
+  "dsa-dp-palindrome": {
+    "title": "Longest palindromic subsequence length",
+    "prompt": "Read a string and print the length of its longest palindromic subsequence.",
+    "format": "Input: one string. Output: length.",
+    "tests": [
+      [
+        "bbbab\n",
+        "4"
+      ],
+      [
+        "cbbd\n",
+        "2"
+      ]
+    ]
+  },
+  "dsa-dp-stock": {
+    "title": "Maximum profit from one stock transaction",
+    "prompt": "Read n daily prices. Choose one buy day and a later sell day, or do nothing. Print the maximum profit.",
+    "format": "Input: n followed by n prices. Output: maximum profit.",
+    "tests": [
+      [
+        "6\n7 1 5 3 6 4\n",
+        "5"
+      ],
+      [
+        "5\n7 6 4 3 1\n",
+        "0"
+      ]
+    ]
+  },
+  "dsa-dp-interval": {
+    "title": "Matrix-chain multiplication cost",
+    "prompt": "Read n+1 matrix dimensions. Find the minimum scalar multiplication count for multiplying the n matrices in order.",
+    "format": "Input: n followed by n+1 dimensions. Output: minimum multiplication cost.",
+    "tests": [
+      [
+        "3\n10 20 30 40\n",
+        "18000"
+      ],
+      [
+        "2\n10 20 30\n",
+        "6000"
+      ]
+    ]
+  },
+  "dsa-dp-bitmask": {
+    "title": "Minimum-cost assignment",
+    "prompt": "Read an n by n cost matrix. Assign each worker to one unique task and print the minimum total cost using bitmask DP.",
+    "format": "Input: n followed by n*n costs. Output: minimum assignment cost.",
+    "tests": [
+      [
+        "3\n9 2 7\n6 4 3\n5 8 1\n",
+        "9"
+      ],
+      [
+        "2\n1 2\n2 1\n",
+        "2"
+      ]
+    ]
+  },
+  "dsa-segment-tree": {
+    "title": "Range-sum queries",
+    "prompt": "Read an array and q range queries. Use a segment tree to answer each inclusive 0-based range sum.",
+    "format": "Input: n q, array, then q pairs l r. Output: one sum per query.",
+    "tests": [
+      [
+        "5 2\n2 4 1 7 3\n0 2\n1 4\n",
+        "7\n15"
+      ],
+      [
+        "3 1\n-2 5 4\n1 2\n",
+        "9"
+      ]
+    ]
+  },
+  "dsa-fenwick": {
+    "title": "Prefix-sum queries with a Fenwick tree",
+    "prompt": "Read an array and q indices. Use a Fenwick tree to print the sum from index 0 through each queried index.",
+    "format": "Input: n q, array, then q indices (0-based). Output: one prefix sum per query.",
+    "tests": [
+      [
+        "5 3\n2 4 1 7 3\n0 2 4\n",
+        "2\n7\n17"
+      ],
+      [
+        "3 2\n-2 5 4\n1 2\n",
+        "3\n7"
+      ]
+    ]
+  },
+  "dsa-sparse": {
+    "title": "Static range minimum queries",
+    "prompt": "Read an immutable array and q inclusive 0-based ranges. Print the minimum in each range; a sparse table can answer each query quickly.",
+    "format": "Input: n q, array, then q pairs l r. Output: one minimum per query.",
+    "tests": [
+      [
+        "5 2\n4 2 7 1 6\n0 2\n2 4\n",
+        "2\n1"
+      ],
+      [
+        "3 1\n-2 5 4\n0 2\n",
+        "-2"
+      ]
+    ]
+  },
+  "dsa-ordered": {
+    "title": "Find floor and ceiling in a sorted set",
+    "prompt": "Read n values and a query x. Print the greatest value <= x and the smallest value >= x; print -1 for a missing side.",
+    "format": "Input: n, n values, then x. Output: floor ceiling.",
+    "tests": [
+      [
+        "5\n1 3 5 7 9\n6\n",
+        "5 7"
+      ],
+      [
+        "3\n2 4 8\n1\n",
+        "-1 2"
+      ]
+    ]
+  },
+  "dsa-randomized": {
+    "title": "Randomized quicksort",
+    "prompt": "Read n values, sort them in ascending order using a randomized pivot choice, and print the sorted sequence.",
+    "format": "Input: n followed by n integers. Output: sorted sequence.",
+    "tests": [
+      [
+        "6\n4 1 6 2 5 3\n",
+        "1 2 3 4 5 6"
+      ],
+      [
+        "4\n-1 0 -5 0\n",
+        "-5 -1 0 0"
+      ]
+    ]
+  },
+  "dsa-mixed": {
+    "title": "Two Sum mixed-pattern practice",
+    "prompt": "Read n and target followed by n integers. Print 1-based indices of any two different values adding to target; print -1 if none exists.",
+    "format": "Input: n target, then n values. Output: two 1-based indices or -1.",
+    "tests": [
+      [
+        "4 9\n2 7 11 15\n",
+        "1 2"
+      ],
+      [
+        "3 20\n1 2 3\n",
+        "-1"
+      ]
+    ]
+  },
+  "dsa-debug": {
+    "title": "Find the maximum with edge cases",
+    "prompt": "Read n and n integers, including possible negative or duplicate values. Print the maximum. Test singleton and all-negative arrays carefully.",
+    "format": "Input: n followed by n integers (n >= 1). Output: maximum.",
+    "tests": [
+      [
+        "5\n-8 -2 -10 -2 -4\n",
+        "-2"
+      ],
+      [
+        "1\n-99\n",
+        "-99"
+      ]
+    ]
+  },
+  "dsa-company": {
+    "title": "Maximum subarray sum",
+    "prompt": "Read n integers and print the maximum sum of a non-empty contiguous subarray (Kadane pattern).",
+    "format": "Input: n followed by n integers (n >= 1). Output: maximum subarray sum.",
+    "tests": [
+      [
+        "9\n-2 1 -3 4 -1 2 1 -5 4\n",
+        "6"
+      ],
+      [
+        "4\n-8 -3 -6 -2\n",
+        "-2"
+      ]
+    ]
+  },
+  "dsa-rotated-search": {
+    "title": "Search in a rotated sorted array",
+    "prompt": "Read n and target followed by a rotated ascending array of distinct values. Print the target's 0-based index, or -1 when it is absent.",
+    "format": "Input: n target, then n array values. Output: index or -1.",
+    "tests": [
+      [
+        "7 0\n4 5 6 7 0 1 2\n",
+        "4"
+      ],
+      [
+        "5 3\n4 5 1 2 3\n",
+        "4"
+      ]
+    ]
+  }
+});
+
+function renderTopics() {
+  const q = $id('search').value.trim().toLowerCase();
+  const cat = $id('category').value;
+  visible = allMissions.filter(m => (cat === 'all' || m.category === cat) && (!q || (m.title + ' ' + m.description + ' ' + m.category).toLowerCase().includes(q)));
+  $id('topicCount').textContent = visible.length + ' topics';
+  $id('topics').textContent = '';
+  visible.forEach(m => {
+    const b = document.createElement('button'); b.className = 'topic-button' + (selected && selected.id === m.id ? ' active' : '');
+    const title = document.createElement('b'); title.textContent = m.title;
+    const meta = document.createElement('span'); meta.textContent = m.category + (m.done ? ' · Completed' : '');
+    b.append(title, meta); b.onclick = () => choose(m); $id('topics').append(b);
+  });
+  if (!selected && visible.length) choose(visible[0]);
+  if (selected && !visible.some(m => m.id === selected.id) && visible.length) choose(visible[0]);
+  if (!visible.length) $id('topics').textContent = 'No topics match your search.';
+}
+function choose(m) {
+  selected = m;
+  $id('taskCategory').textContent = m.category;
+  $id('taskTitle').textContent = m.title;
+  $id('taskDescription').textContent = m.description;
+  const guide = GUIDES[m.topicKey] || ['This topic is part of the selected DSA area. Learn its core idea, data structure and algorithmic pattern.','Use it when it gives a clearer or faster way to solve the problem than a direct brute-force approach.','Commonly used in software problem solving, data processing and technical interviews.'];
+  $id('topicWhat').textContent = guide[0];
+  $id('topicWhy').textContent = guide[1];
+  $id('topicWhere').textContent = guide[2];
+  const ex = EXERCISES[m.topicKey];
+  $id('challengeTitle').textContent = ex ? ex.title : 'Practice this topic';
+  $id('challengePrompt').textContent = ex ? ex.prompt : (m.solution || 'Use this topic to solve a small problem, then try a larger edge case.');
+  $id('inputFormat').textContent = ex ? ex.format : 'Input format: choose one of the practice problems above and define its input/output format in your own test cases.';
+  $id('challengeLevel').textContent = ex ? 'Sample tests included' : 'Add your own tests';
+  $id('taskDone').checked = !!m.done;
+  renderTopics(); loadDraft(); loadTests(ex); $id('runInput').value = ex && ex.tests.length ? ex.tests[0][0] : '';
+  $id('runResult').innerHTML = '<div class="result-empty">Run your program to see output, compiler messages and test results here.</div>';
+}
+function loadDraft() {
+  if (!selected) return;
+  const lang = $id('language').value;
+  let draft = null; try { draft = localStorage.getItem(keyFor(selected, lang)); } catch {}
+  $id('codeEditor').value = draft ?? templates[lang];
+  $id('langLabel').textContent = lang + ' · ' + (draft === null ? 'Runnable template' : 'Saved draft');
+  $id('saveState').textContent = 'Stored locally in this browser';
+}
+function addTestRow(input = '', expected = '') {
+  const wrap = document.createElement('article'); wrap.className = 'test-case';
+  const head = document.createElement('div'); head.className = 'test-case-head';
+  const label = document.createElement('b'); label.textContent = 'Test case ' + ($id('testCases').children.length + 1);
+  const remove = document.createElement('button'); remove.className = 'btn ghost small remove-test'; remove.textContent = 'Remove'; remove.type = 'button';
+  remove.onclick = () => { wrap.remove(); renumberTests(); };
+  head.append(label, remove);
+  const fields = document.createElement('div'); fields.className = 'test-case-fields';
+  const inWrap = document.createElement('label'); inWrap.textContent = 'Input';
+  const inArea = document.createElement('textarea'); inArea.rows = 3; inArea.className = 'test-input'; inArea.placeholder = 'STDIN for this test'; inArea.value = input;
+  inWrap.append(inArea);
+  const outWrap = document.createElement('label'); outWrap.textContent = 'Expected output';
+  const outArea = document.createElement('textarea'); outArea.rows = 3; outArea.className = 'test-expected'; outArea.placeholder = 'Expected STDOUT'; outArea.value = expected;
+  outWrap.append(outArea); fields.append(inWrap, outWrap); wrap.append(head, fields); $id('testCases').append(wrap);
+}
+function renumberTests() { [...$id('testCases').children].forEach((el,i)=>el.querySelector('b').textContent='Test case '+(i+1)); }
+function loadTests(ex) {
+  $id('testCases').textContent = '';
+  if (ex && ex.tests && ex.tests.length) ex.tests.forEach(t => addTestRow(t[0], t[1]));
+  else addTestRow('', '');
+}
+function normalizeOutput(s) { return (s || '').replace(/\r\n/g, '\n').trim().replace(/\s+/g, ' '); }
+async function executeCode(source, stdin) {
+  const response = await api('/code/run', {method:'POST', body:{sourceCode:source, language:$id('language').value, stdin:stdin || ''}});
+  if (!response.ok) throw new Error(response.data.message || response.data.error || ('Code runner request failed ('+response.status+').'));
+  return response.data;
+}
+function showExecution(result, heading) {
+  const box = document.createElement('div'); box.className = 'result-block';
+  const verdictClass = !result.completed ? 'pending' : (result.success ? 'pass' : 'fail');
+  const verdictText = !result.completed ? 'Runner is still processing this submission. Please retry in a moment.' : (result.success ? 'Program ran successfully (output not yet compared with expected answer)' : result.status);
+  const h = document.createElement('div'); h.className='result-verdict '+verdictClass; h.textContent = (heading ? heading+' · ' : '')+verdictText;
+  const meta = document.createElement('div'); meta.className='result-meta'; meta.textContent = (result.time ? 'Time: '+result.time+' s · ' : '')+(result.memory ? 'Memory: '+result.memory+' KB' : '');
+  const outLabel=document.createElement('b'); outLabel.textContent='Output';
+  const out=document.createElement('pre'); out.textContent=result.stdout || '(no standard output)';
+  box.append(h,meta,outLabel,out);
+  const errors=[['Compilation output',result.compileOutput],['Error output',result.stderr],['Runner message',result.message]].filter(x=>x[1]);
+  errors.forEach(([title,text])=>{const l=document.createElement('b');l.className='error-label';l.textContent=title;const p=document.createElement('pre');p.textContent=text;box.append(l,p);});
+  return box;
+}
+$id('language').onchange = loadDraft;
+$id('search').oninput = renderTopics;
+$id('category').onchange = renderTopics;
+$id('loadTemplate').onclick = () => { if (selected) { $id('codeEditor').value = templates[$id('language').value]; $id('langLabel').textContent = $id('language').value + ' · Runnable template'; } };
+$id('saveDraft').onclick = () => {
+  if (!selected) return;
+  try { localStorage.setItem(keyFor(selected, $id('language').value), $id('codeEditor').value); } catch {}
+  $id('saveState').textContent = 'Saved just now ✓'; $id('langLabel').textContent = $id('language').value + ' · Saved draft';
+};
+$id('addTest').onclick = () => { if ($id('testCases').children.length >= 8) { alert('You can check up to 8 test cases at once.'); return; } addTestRow(); };
+$id('runCode').onclick = async () => {
+  const button=$id('runCode'); button.disabled=true; button.textContent='Running…'; $id('runnerStatus').textContent='Executing in sandbox…';
+  $id('runResult').textContent='';
+  try { const result=await executeCode($id('codeEditor').value,$id('runInput').value); $id('runResult').append(showExecution(result,'Run result')); $id('runnerStatus').textContent=result.success?'Execution finished':'Check output'; }
+  catch(err) { const p=document.createElement('div');p.className='result-verdict fail';p.textContent=err.message;$id('runResult').append(p);$id('runnerStatus').textContent='Runner unavailable'; }
+  finally { button.disabled=false;button.textContent='▶ Run code'; }
+};
+$id('checkTests').onclick = async () => {
+  const cases=[...$id('testCases').children].map((el)=>({input:el.querySelector('.test-input').value,expected:el.querySelector('.test-expected').value}));
+  if (!cases.length) { alert('Add at least one test case before checking.'); return; }
+  const button=$id('checkTests');button.disabled=true;button.textContent='Checking…';$id('runnerStatus').textContent='Running test cases…';$id('runResult').textContent='';
+  let passed=0, pending=0; const summary=document.createElement('div');summary.className='test-summary';$id('runResult').append(summary);
+  try {
+    for (let i=0;i<cases.length;i++) {
+      const c=cases[i];
+      try {
+        const result=await executeCode($id('codeEditor').value,c.input);
+        const pass=result.completed && result.success && normalizeOutput(result.stdout)===normalizeOutput(c.expected);
+        if(pass) passed++; else if(!result.completed) pending++;
+        const card=document.createElement('div');card.className='test-verdict '+(!result.completed?'pending':(pass?'pass':'fail'));card.textContent='Test '+(i+1)+': '+(!result.completed?'Still processing — retry this test':(pass?'Passed':(result.success?'Failed — output mismatch':'Failed — '+result.status)));
+        const detail=document.createElement('pre');detail.textContent='Expected:\n'+c.expected+'\n\nReceived:\n'+(result.stdout||'(no output)')+(result.compileOutput?'\n\nCompiler:\n'+result.compileOutput:'')+(result.stderr?'\n\nError:\n'+result.stderr:'');
+        card.append(detail);$id('runResult').append(card);
+      } catch(err) { const card=document.createElement('div');card.className='test-verdict fail';card.textContent='Test '+(i+1)+': Could not run — '+err.message;$id('runResult').append(card); }
+    }
+    summary.textContent=passed+' / '+cases.length+' test cases passed'+(pending?' · '+pending+' still processing':'');$id('runnerStatus').textContent=pending?'Runner busy — retry pending tests':(passed===cases.length?'All tests passed':'Some tests failed');
+  } finally {button.disabled=false;button.textContent='✓ Check test cases';}
+};
+$id('taskDone').onchange = async () => {
+  if (!selected) return;
+  const body = { title:selected.title, description:selected.description, solution:selected.solution, done:$id('taskDone').checked, category:selected.category, topicKey:selected.topicKey };
+  const r = await api('/missions/' + selected.id, {method:'PUT', body});
+  if (r.ok) { selected.done=body.done; $id('dsaCount').textContent=allMissions.filter(m=>m.done).length+' / '+allMissions.length+' completed'; renderTopics(); }
+};
+(async function init() {
+  const r = await api('/missions');
+  if (!r.ok) { $id('topics').textContent='Could not load missions. Refresh the page.'; return; }
+  allMissions = r.data.filter(m => (m.category || '').startsWith('DSA ') || ['Searching & Sorting','Linked Lists','Stacks & Queues','Trees & BST','Heaps & Tries','Graphs','Greedy','Recursion & Backtracking','Dynamic Programming','Advanced Data Structures','Interview Patterns'].includes(m.category));
+  allMissions.sort((a,b)=>(a.id||0)-(b.id||0));
+  const categories=[...new Set(allMissions.map(m=>m.category))];
+  categories.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;$id('category').append(o);});
+  $id('dsaCount').textContent=allMissions.filter(m=>m.done).length+' / '+allMissions.length+' completed';
+  renderTopics();
+})();
+</script></body></html>

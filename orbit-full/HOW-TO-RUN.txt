@@ -1,0 +1,109 @@
+ORBIT LEARN — SETUP GUIDE
+========================
+
+REQUIREMENTS
+------------
+- Java 17 or newer
+- Maven 3.8+ (or the VS Code Java extensions that can import/run a Maven project)
+- Internet connection for NASA background images, English sentence checking, AI/email providers and the online DSA code runner
+
+RUN IN VS CODE
+--------------
+1. Extract this ZIP to a normal folder (do not run it from inside the ZIP file).
+2. In VS Code choose File > Open Folder and select the extracted `orbit-full` folder.
+3. Wait for the Java project to finish importing.
+4. Open src/main/java/com/orbit/learn/OrbitApplication.java.
+5. Click Run above the main() method.
+6. Open http://localhost:9090 in Chrome or Edge.
+7. Sign in with your email. Until Gmail is configured, the test OTP is printed in the VS Code terminal.
+
+GMAIL OTP — SEND THE LOGIN CODE TO YOUR EMAIL
+---------------------------------------------
+1. Sign in to the Gmail account that Orbit should send mail from.
+2. Turn on 2-Step Verification in Google Account > Security.
+3. Open https://myaccount.google.com/apppasswords and create an App Password named Orbit.
+4. Copy the 16-character App Password. Do not use your normal Gmail password.
+5. Open Windows PowerShell and run these commands, replacing the examples:
+
+   setx MAIL_USER "yourgmail@gmail.com"
+   setx MAIL_PASSWORD "your16characterapppassword"
+
+   Remove spaces from the App Password when entering it. Never commit it to source code.
+6. Fully close all VS Code windows and reopen VS Code so the Run button inherits the new variables.
+7. Run OrbitApplication.java again. The login page should say that a code was emailed. Check Spam/Junk if needed.
+
+AI MENTOR — ENABLE REAL AI ANSWERS
+----------------------------------
+The AI page works in preview mode until a provider key is configured. No private key is included in this ZIP.
+
+Recommended Gemini setup:
+1. Create an API key at https://aistudio.google.com/app/apikey.
+2. In PowerShell run:
+
+   setx GEMINI_API_KEY "paste-your-own-key-here"
+
+3. Close and reopen VS Code, then run OrbitApplication.java again.
+4. Open AI Mentor. The status should show Connected.
+
+Alternatively, you can configure an Anthropic key with:
+
+   setx ANTHROPIC_API_KEY "paste-your-own-key-here"
+
+Orbit uses Gemini when GEMINI_API_KEY exists; otherwise it uses ANTHROPIC_API_KEY if configured. API keys may have provider billing, quota and regional restrictions. Keep your key private and never share it in chat or upload it to source control.
+
+FEATURES
+--------
+- Missions: 12 Core Java missions and 97 interview-oriented DSA missions.
+- DSA Lab: 97 topics, each with What It Is, Why We Use It and Where It Is Used explanations, plus a topic-specific practice problem and sample tests. Write code in Java, Python 3, C++17 or JavaScript. Run Code executes your program; Check Test Cases compares its output with the sample/custom expected outputs. Drafts are saved locally in your browser per topic and language.
+- AI Mentor: live AI answers when a provider API key is configured; preview mode otherwise.
+- English Lab: checks full-sentence grammar, tense, subject-verb agreement, articles, prepositions, word order, punctuation, word choice and spelling. It uses the configured Gemini/Claude AI provider together with LanguageTool when an AI key is configured; otherwise it uses LanguageTool's grammar, spelling and advanced style rules. Speech practice uses the browser microphone and speech recognition.
+- NASA-inspired page themes: each page uses a different NASA image as its background; an internet connection is needed to load the images.
+
+DSA CODE RUNNER
+---------------
+1. Select a DSA topic. Read What It Is, Why We Use It and Where It Is Used.
+2. Follow the problem statement and input/output format shown for that topic.
+3. Choose Java, Python 3, C++17 or JavaScript and write a complete program that reads standard input and prints only the expected answer.
+4. Click Run Code to execute one custom input and see output/compiler/runtime errors.
+5. Click Check Test Cases to compare your output with the sample cases. Add edge cases with Add Test Case.
+6. A passing sample set does not guarantee the solution passes every hidden test; consider empty, one-element, duplicate, negative and large inputs where relevant.
+7. The online runner requires internet. It uses Judge0 CE active language versions (Java OpenJDK 13, Python 3.8, C++ GCC 9.2 with the C++17 compiler flag, and Node.js 12). Each signed-in user's code runner is limited to 30 submissions per minute.
+
+
+DATA & PRIVACY
+--------------
+- User accounts, missions and progress are stored in a local H2 database under `./data` after the first run.
+- The database is not included in this ZIP. If you already have an older Orbit folder and want to keep your progress, copy its `data` folder into the new extracted project before starting it. Hibernate updates the database schema automatically.
+- DSA code drafts are stored in the browser's localStorage, not in the server database. Code and test input are sent to the public Judge0 CE execution service, which runs submissions in an isolated sandbox with CPU, memory, time and network restrictions. Do not submit passwords, API keys or confidential source code.
+- English Lab sends the sentence to LanguageTool's public proofreading service and, when configured, to your selected Gemini or Claude AI provider for contextual sentence correction. Do not submit passwords or confidential text.
+- AI prompts are sent to the provider whose API key you configured.
+- Gmail App Password and AI API keys are read from Windows environment variables; they are not stored in the project files.
+
+TROUBLESHOOTING
+---------------
+- If the login code still appears in the terminal, check that MAIL_USER and MAIL_PASSWORD are set, fully restart VS Code, and confirm the Gmail App Password is correct.
+- If Gmail rejects the login, confirm 2-Step Verification is enabled and create a new App Password. Do not use your normal Gmail password.
+- If AI Mentor says Preview mode, confirm GEMINI_API_KEY or ANTHROPIC_API_KEY is set, reopen VS Code and restart Orbit.
+- If English Lab cannot reach LanguageTool or your configured AI provider, check internet connectivity and the provider API key/quota, then try again. Without an AI key, LanguageTool still checks grammar, spelling and additional style rules, but contextual rewrites are more limited.
+- If port 9090 is busy, stop the other process or set PORT to another available port before launching.
+
+
+RESEND OTP
+----------
+On the login screen, after requesting a code, use the "Resend code" button
+if the email does not arrive. A successful resend creates a fresh 6-digit code
+and invalidates the previous code. The code is valid for 5 minutes. The button
+uses a 30-second cooldown; the server also limits requests to 3 codes per email
+per minute to prevent abuse. Check your Spam folder and Gmail SMTP settings if
+the code is still not delivered.
+
+AI MENTOR COMPILE FIX
+---------------------
+If you previously saw a compile error saying it could not convert Map<String,String>
+to ChatController.ChatMessage, this package includes the corrected ChatService loop.
+Stop the old Orbit process and run this extracted project, not an older extracted copy.
+If VS Code still shows a stale red error, save all files and run:
+  Ctrl+Shift+P -> Java: Clean Java Language Server Workspace
+Then reopen the project and run OrbitApplication.java again.
+The Gemini status badge means the API key was detected; it does not prove that a
+chat request has completed successfully. Ask a short test question after restart.

@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Login – Orbit Learn</title><link rel="stylesheet" href="style.css"></head><body><main class="wrap">
+<div class="page" style="max-width:420px;margin:40px auto 0">
+<div class="card"><h2>Welcome, Cadet 🚀</h2>
+<p class="sub" id="msg" aria-live="polite">Enter your email. We will send a 6-digit login code to your email. Use your own Gmail App Password in the server settings.</p>
+<form id="f1"><input type="text" id="email" class="full" placeholder="you@example.com" inputmode="email" autocomplete="email">
+<div class="row"><button class="btn" id="b1">Send code</button></div></form>
+<form id="f2" hidden><input type="text" id="code" class="full" placeholder="6-digit code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+<input type="text" id="name" class="full" placeholder="Your name (first time only)" maxlength="60">
+<div class="row"><button class="btn" id="b2">Login</button><button type="button" class="btn ghost" id="resend" disabled>Resend code (30s)</button><button type="button" class="btn ghost" id="back">Change email</button></div></form>
+<div class="err" id="err" role="alert" aria-live="polite"></div></div></div>
+</main><script src="app.js"></script><script>
+if (TOKEN) location.replace("index.html");
+let email = "";
+let resendTimer = null;
+
+function startResendCooldown(seconds = 30) {
+  const button = $("resend");
+  if (resendTimer) clearInterval(resendTimer);
+  let remaining = seconds;
+  button.disabled = true;
+  button.textContent = `Resend code (${remaining}s)`;
+  resendTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearInterval(resendTimer);
+      resendTimer = null;
+      button.disabled = false;
+      button.textContent = "Resend code";
+    } else {
+      button.textContent = `Resend code (${remaining}s)`;
+    }
+  }, 1000);
+}
+
+function showDeliveryMessage(data, isResend = false) {
+  if (data.delivery === "email") {
+    $("msg").textContent = (isResend ? "A new login code was sent to " : "A login code was emailed to ") +
+      email + ". Each code is valid for 5 minutes. Check Spam if needed.";
+  } else {
+    $("msg").textContent = "Email is not configured yet. " +
+      (data.message || "The test code is in the VS Code terminal.");
+  }
+}
+
+async function requestCode(path, button, isResend = false) {
+  $("err").textContent = "";
+  button.disabled = true;
+  try {
+    const r = await api(path, { method: "POST", body: { email } });
+    if (!r.ok) {
+      $("err").textContent = r.data.message || "Could not send the code.";
+      if (r.status === 429 && isResend) startResendCooldown(60);
+      else button.disabled = false;
+      return false;
+    }
+    showDeliveryMessage(r.data, isResend);
+    $("code").value = "";
+    if (isResend) $("code").focus();
+    startResendCooldown(30);
+    return true;
+  } catch (error) {
+    $("err").textContent = "Could not contact Orbit. Check that the server is running and try again.";
+    button.disabled = false;
+    return false;
+  }
+}
+
+$("f1").onsubmit = async e => {
+  e.preventDefault();
+  email = $("email").value.trim();
+  const sent = await requestCode("/auth/send-otp", $("b1"));
+  if (!sent) return;
+  $("f1").hidden = true;
+  $("f2").hidden = false;
+  $("code").focus();
+};
+
+$("resend").onclick = async () => {
+  await requestCode("/auth/resend-otp", $("resend"), true);
+};
+
+$("f2").onsubmit = async e => {
+  e.preventDefault();
+  $("err").textContent = "";
+  $("b2").disabled = true;
+  try {
+    const r = await api("/auth/verify", { method: "POST", body: {
+      email, code: $("code").value.trim(), name: $("name").value.trim()
+    }});
+    if (!r.ok) { $("err").textContent = r.data.message || "Login failed."; return; }
+    set("ol-token", r.data.token);
+    set("ol-name", r.data.name);
+    location.href = "index.html";
+  } catch (error) {
+    $("err").textContent = "Could not contact Orbit. Check that the server is running and try again.";
+  } finally {
+    $("b2").disabled = false;
+  }
+};
+
+$("back").onclick = () => {
+  if (resendTimer) clearInterval(resendTimer);
+  resendTimer = null;
+  $("resend").disabled = true;
+  $("resend").textContent = "Resend code (30s)";
+  $("f2").hidden = true;
+  $("f1").hidden = false;
+  $("msg").textContent = "Enter your email. We will send a 6-digit login code to your email. Use your own Gmail App Password in the server settings.";
+  $("err").textContent = "";
+};
+</script></body></html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI Mentor – Orbit Learn</title><link rel="stylesheet" href="style.css"></head><body data-page="ai"><main class="wrap">
+<div class="page"><div class="page-heading"><div><span class="tag">MISSION SUPPORT</span><h2>Orbit AI Mentor</h2><p class="sub">Ask coding, DSA, Java, Python, C++, computer science or placement questions.</p></div><div class="status-pill" id="aiStatus">Checking AI…</div></div>
+<div class="setup-hint" id="aiSetup" hidden>Full AI answers need an API key. Recommended: create a free key in <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>, set the Windows variable <code>GEMINI_API_KEY</code>, then close and reopen VS Code. Your key stays on your computer and is never entered in this page.</div>
+<div class="card chat"><div class="msgs" id="msgs"><div class="m a">Hello, Cadet! 👋 Ask me to explain a DSA topic, review an approach, compare Java and Python, or prepare for an interview. Try: “Explain sliding window with a Java example.”</div></div>
+<form class="in" id="f"><input type="text" id="q" placeholder="Ask Orbit anything about learning or coding…" autocomplete="off" maxlength="2000"><button class="btn" id="send">Send</button></form></div>
+<p class="note">AI replies use your configured provider. Do not paste passwords, API keys or sensitive personal information into the chat.</p></div>
+</main><script src="app.js"></script><script>
+const hist = [];
+function add(t, c) { const d = document.createElement("div"); d.className = "m " + c; d.textContent = t; $("msgs").append(d); $("msgs").scrollTop = 1e9; return d; }
+async function loadStatus() {
+  const r = await api("/ai/status");
+  if (!r.ok) { $("aiStatus").textContent = "AI status unavailable"; return; }
+  if (r.data.configured === "true") {
+    $("aiStatus").textContent = "● Connected · " + r.data.provider + " · " + r.data.model;
+    $("aiStatus").classList.add("connected"); $("aiSetup").hidden = true;
+  } else {
+    $("aiStatus").textContent = "○ Preview mode"; $("aiSetup").hidden = false;
+  }
+}
+$("f").onsubmit = async e => {
+  e.preventDefault(); const text = $("q").value.trim(); if (!text) return; $("q").value = "";
+  add(text, "u"); hist.push({ role: "user", content: text }); $("send").disabled = true;
+  const out = add("Orbit is thinking…", "a");
+  try {
+    const r = await api("/chat", { method: "POST", body: { messages: hist.slice(-10) } });
+    out.textContent = r.data.answer || r.data.message || "Something went wrong (" + r.status + ").";
+    if (r.ok) hist.push({ role: "assistant", content: r.data.answer }); else hist.pop();
+  } catch { out.textContent = "Cannot reach the server. Check that Orbit is running."; hist.pop(); }
+  $("send").disabled = false; $("q").focus();
+};
+loadStatus();
+</script></body></html>

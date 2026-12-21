@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Missions – Orbit Learn</title><link rel="stylesheet" href="style.css"></head><body data-page="missions"><main class="wrap">
+<div class="page"><div class="page-heading"><div><span class="tag">YOUR LEARNING FLIGHT PLAN</span><h2>My Missions</h2><p class="sub">A full learning roadmap from Core Java to advanced DSA. Your progress is saved to your Orbit account.</p></div><a class="btn ghost" href="dsa.html">Open DSA Lab →</a></div>
+<div class="card progress-card"><div class="progress-copy"><b id="pct">Loading progress…</b><small id="lvl" class="sub">Your rank will update as you complete missions.</small></div><div class="bar"><i id="fill"></i></div><div class="progress-foot"><span id="total"></span><span id="dsaTotal"></span></div></div>
+<div class="filter-bar card"><input id="search" type="text" placeholder="Search missions…"><select id="category"><option value="all">All categories</option></select><select id="status"><option value="all">All missions</option><option value="todo">To do</option><option value="done">Completed</option></select></div>
+<div id="list" class="mission-list"></div>
+<div class="card add-mission" style="margin-top:22px"><b id="ftitle">Add your own mission</b><p class="sub">Add a custom topic, challenge or placement task to your roadmap.</p>
+<form id="mf"><input type="text" id="t" class="full" placeholder="Mission title (e.g. Solve Two Sum in Python)" maxlength="200"><input type="text" id="d" class="full" placeholder="Short description (optional)" maxlength="1000"><textarea id="s" class="full" placeholder="Your solution / notes (optional)" maxlength="5000"></textarea><div class="row"><button class="btn" id="save">Add mission</button><button type="button" class="btn ghost" id="cancel" hidden>Cancel edit</button></div></form><div class="err" id="err"></div></div></div>
+</main><script src="app.js"></script><script>
+const ranks = ["Cadet", "Pilot", "Navigator", "Commander", "Astronaut"];
+let list = [], editing = null;
+const $id = id => document.getElementById(id);
+async function load() {
+  const r = await api("/missions");
+  if (r.ok) {
+    list = r.data;
+    const cats = [...new Set(list.map(m => m.category || "My Missions"))];
+    const current = $id("category").value;
+    $id("category").innerHTML = '<option value="all">All categories</option>';
+    cats.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; $id("category").append(o); });
+    if (cats.includes(current)) $id("category").value = current;
+    render();
+  } else $id("list").textContent = "Could not load missions. Refresh the page.";
+}
+function put(m, extra) {
+  return api("/missions/" + m.id, { method: "PUT", body: { title: m.title, description: m.description, solution: m.solution,
+    done: m.done, category: m.category || "My Missions", topicKey: m.topicKey || null, ...extra } });
+}
+function render() {
+  const q = $id("search").value.trim().toLowerCase(), cat = $id("category").value, status = $id("status").value;
+  const L = $id("list"); L.textContent = "";
+  const filtered = list.filter(m => (cat === "all" || (m.category || "My Missions") === cat) &&
+    (status === "all" || (status === "done" ? m.done : !m.done)) &&
+    (!q || (m.title + " " + (m.description || "") + " " + (m.category || "")).toLowerCase().includes(q)));
+  filtered.forEach((m, i) => {
+    const box = document.createElement("article"); box.className = "mission-card" + (m.done ? " done" : "");
+    const head = document.createElement("div"); head.className = "mission-card-head";
+    const checkWrap = document.createElement("label"); checkWrap.className = "mission-check";
+    const k = document.createElement("input"); k.type = "checkbox"; k.checked = !!m.done;
+    k.onchange = async () => { const r = await put(m, { done: k.checked }); if (r.ok) { m.done = k.checked; render(); updateStats(); } };
+    const titleWrap = document.createElement("div"); titleWrap.className = "mission-title-wrap";
+    const catLabel = document.createElement("small"); catLabel.className = "eyebrow"; catLabel.textContent = m.category || "My Missions";
+    const title = document.createElement("b"); title.textContent = m.title;
+    const desc = document.createElement("p"); desc.textContent = m.description || "";
+    titleWrap.append(catLabel, title, desc); checkWrap.append(k); head.append(checkWrap, titleWrap);
+    const actions = document.createElement("div"); actions.className = "mission-actions";
+    const detail = document.createElement("div"); detail.className = "mission-detail"; detail.hidden = true;
+    const notes = document.createElement("pre"); notes.className = "sol"; notes.textContent = m.solution || "No notes added yet."; detail.append(notes);
+    const bs = document.createElement("button"); bs.className = "mini"; bs.textContent = "Learning notes"; bs.onclick = () => detail.hidden = !detail.hidden;
+    const be = document.createElement("button"); be.className = "mini"; be.textContent = "Edit"; be.onclick = () => startEdit(m);
+    const bd = document.createElement("button"); bd.className = "mini danger"; bd.textContent = "Delete";
+    bd.onclick = async () => { if (confirm("Delete this mission?")) { await api("/missions/" + m.id, { method: "DELETE" }); load(); } };
+    actions.append(bs, be, bd); box.append(head, actions, detail); L.append(box);
+  });
+  if (!filtered.length) L.textContent = "No missions match these filters.";
+  updateStats();
+}
+function updateStats() {
+  const done = list.filter(m => m.done).length, p = list.length ? Math.round(done / list.length * 100) : 0;
+  $id("pct").textContent = p + "% complete"; $id("fill").style.width = p + "%";
+  $id("lvl").textContent = "Current rank: " + ranks[Math.min(4, Math.floor(p / 25))];
+  $id("total").textContent = done + " of " + list.length + " missions completed";
+  $id("dsaTotal").textContent = list.filter(m => (m.category || "").startsWith("DSA ") || ["Searching & Sorting", "Linked Lists", "Stacks & Queues", "Trees & BST", "Heaps & Tries", "Graphs", "Greedy", "Recursion & Backtracking", "Dynamic Programming", "Advanced Data Structures", "Interview Patterns"].includes(m.category)).length + " DSA topics in your roadmap";
+}
+function startEdit(m) { editing = m; $id("t").value = m.title; $id("d").value = m.description || ""; $id("s").value = m.solution || ""; $id("ftitle").textContent = "Edit mission"; $id("save").textContent = "Save changes"; $id("cancel").hidden = false; $id("t").scrollIntoView({ behavior: "smooth" }); }
+function reset() { editing = null; $id("mf").reset(); $id("ftitle").textContent = "Add your own mission"; $id("save").textContent = "Add mission"; $id("cancel").hidden = true; $id("err").textContent = ""; }
+$id("cancel").onclick = reset;
+$id("search").oninput = render; $id("category").onchange = render; $id("status").onchange = render;
+$id("mf").onsubmit = async e => {
+  e.preventDefault(); $id("err").textContent = "";
+  const body = { title: $id("t").value.trim(), description: $id("d").value, solution: $id("s").value, category: "My Missions" };
+  if (!body.title) { $id("err").textContent = "Please enter a title."; return; }
+  const r = editing ? await put(editing, body) : await api("/missions", { method: "POST", body });
+  if (!r.ok) { $id("err").textContent = r.data.message || "Could not save."; return; }
+  reset(); load();
+};
+load();
+</script></body></html>

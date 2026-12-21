@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>English Lab – Orbit Learn</title><link rel="stylesheet" href="style.css"></head><body data-page="mic"><main class="wrap">
+<div class="page"><span class="tag">COMMUNICATION TRAINING</span><h2>English Lab</h2><p class="sub">Write a sentence to check grammar and get a corrected version, or practise speaking with the microphone.</p>
+<div class="tab-row"><button class="mini on" id="writeTab">✍️ Write & Correct</button><button class="mini" id="speakTab">🎙 Speak & Listen</button></div>
+<section id="writePanel" class="card writing-panel"><b>Check your complete English sentence</b><p class="sub">Orbit checks sentence structure, tense, subject–verb agreement, articles, prepositions, word order, punctuation, word choice and spelling — not just misspelled words.</p>
+<form id="checkForm"><textarea id="sentence" class="sentence-input" maxlength="1000" placeholder="Example: Yesterday I go to college and meet my friends."></textarea><div class="row"><button class="btn" id="checkBtn">Check my sentence</button><button type="button" class="btn ghost" id="clearSentence">Clear</button></div></form>
+<div id="checkResult" class="check-result" hidden><div id="checkVerdict" class="verdict"></div><label class="field-label">Corrected sentence</label><div class="corrected" id="corrected"></div><p class="note" id="checkService"></p><div class="row"><button class="btn ghost small" id="useCorrected">Use corrected sentence</button><button class="btn ghost small" id="copyCorrected">Copy corrected sentence</button></div><div id="correctionList" class="correction-list"></div></div>
+<p class="note">Grammar checks use <a href="https://languagetool.org" target="_blank" rel="noreferrer">LanguageTool</a>. When you configure Gemini or Claude for Orbit, your sentence is also sent to that AI provider for full-sentence correction. Avoid personal or confidential text.</p></section>
+<section id="speakPanel" class="two" hidden><div class="card"><div id="tabs"></div><div class="tgt" id="tgt"></div><div class="row" style="margin-top:0"><button class="btn ghost" id="listen">🔊 Listen</button><button class="btn ghost" id="slow">🐢 Slow</button><button class="btn" id="rec">🎙 Speak</button></div><div class="row"><button class="btn ghost" id="next">Next sentence ➜</button></div><p class="note" id="note"></p></div>
+<div class="card"><b>Your speaking result</b><div id="res" style="margin:10px 0;min-height:36px"></div><div class="heard" id="heard">Press Speak and read the sentence.</div><div class="score" id="score">–</div><div class="sub" id="tip"></div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><b>Your progress</b> <span class="sub" id="avg"></span><div class="hist" id="hist"></div></div></section>
+</div></main><script src="app.js"></script><script>
+const $id = id => document.getElementById(id);
+$id("writeTab").onclick = () => { $id("writePanel").hidden = false; $id("speakPanel").hidden = true; $id("writeTab").classList.add("on"); $id("speakTab").classList.remove("on"); };
+$id("speakTab").onclick = () => { $id("writePanel").hidden = true; $id("speakPanel").hidden = false; $id("speakTab").classList.add("on"); $id("writeTab").classList.remove("on"); };
+let correctedText = "";
+$id("checkForm").onsubmit = async e => {
+  e.preventDefault(); const sentence = $id("sentence").value.trim(); if (!sentence) return;
+  $id("checkBtn").disabled = true; $id("checkBtn").textContent = "Checking…"; $id("checkResult").hidden = true;
+  try {
+    const r = await api("/english/check", { method: "POST", body: { sentence } });
+    if (!r.ok) throw new Error(r.data.message || "The grammar service could not check this sentence.");
+    correctedText = r.data.correctedSentence || sentence;
+    $id("checkVerdict").textContent = r.data.message;
+    $id("checkVerdict").className = "verdict " + (r.data.correct ? "good" : "needs-work");
+    $id("corrected").textContent = correctedText;
+    $id("checkService").textContent = "Checked with: " + (r.data.service || "English grammar checker");
+    $id("correctionList").textContent = "";
+    (r.data.corrections || []).forEach(item => {
+      const row = document.createElement("div"); row.className = "correction-row";
+      const before = document.createElement("b"); before.textContent = item.original || "Review";
+      const after = document.createElement("span"); after.textContent = item.suggestion ? " → " + item.suggestion : "";
+      const why = document.createElement("small"); why.textContent = item.explanation || "Suggested improvement";
+      row.append(before, after, why); $id("correctionList").append(row);
+    });
+    $id("checkResult").hidden = false;
+  } catch (err) {
+    $id("checkVerdict").textContent = err.message || "Could not check this sentence. Check your internet connection and try again.";
+    $id("checkVerdict").className = "verdict needs-work"; $id("corrected").textContent = sentence; $id("checkService").textContent = "No correction was produced. Check your connection and try again."; $id("correctionList").textContent = ""; $id("checkResult").hidden = false;
+  } finally { $id("checkBtn").disabled = false; $id("checkBtn").textContent = "Check my sentence"; }
+};
+$id("clearSentence").onclick = () => { $id("sentence").value = ""; $id("checkResult").hidden = true; $id("sentence").focus(); };
+$id("useCorrected").onclick = () => { $id("sentence").value = correctedText; };
+$id("copyCorrected").onclick = async () => { try { await navigator.clipboard.writeText(correctedText); $id("copyCorrected").textContent = "Copied ✓"; } catch { $id("copyCorrected").textContent = "Select and copy the text"; } };
+
+const LV = {
+  Easy: ["My name is and I am a student.", "I wake up early every morning.", "Java is easier when I practise daily.", "Could you please help me with this problem?", "I want to become a software engineer."],
+  Medium: ["I am preparing for placements and practising coding every day.", "A variable stores a value that can change while a program runs.", "Could you please explain that once again more slowly?", "I completed my semester with a good score.", "Communication skills are important during an interview."],
+  Hard: ["Thank you for giving me this opportunity to introduce myself.", "I believe consistent practice builds confidence and clarity.", "My strengths are problem solving, teamwork and quick learning.", "Could you tell me more about the team and the role?", "I would be happy to explain the approach I used to solve the problem."]
+};
+let lv = "Easy", i = 0, listening = false;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+Object.keys(LV).forEach(k => { const b = document.createElement("button"); b.className = "mini"; b.textContent = k; b.onclick = () => { lv = k; i = 0; tabs(); show(); }; $id("tabs").append(b); });
+function tabs() { [...$id("tabs").children].forEach(b => b.classList.toggle("on", b.textContent === lv)); }
+function show() { $id("tgt").textContent = LV[lv][i]; $id("res").textContent = ""; $id("heard").textContent = "Press Speak and read the sentence."; $id("score").textContent = "–"; $id("tip").textContent = ""; }
+function say(rate) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(LV[lv][i]); u.lang = "en-US"; u.rate = rate; speechSynthesis.speak(u); }
+$id("listen").onclick = () => say(1); $id("slow").onclick = () => say(.6);
+$id("next").onclick = () => { i = (i + 1) % LV[lv].length; show(); };
+const norm = s => s.toLowerCase().replace(/[^a-z0-9' ]/g, "").split(/\s+/).filter(Boolean);
+function checkSpeech(text) {
+  const bag = {}; norm(text).forEach(w => bag[w] = (bag[w] || 0) + 1);
+  const words = LV[lv][i].split(/\s+/); let ok = 0; $id("res").textContent = "";
+  words.forEach(w => { const n = norm(w)[0]; const hit = !!n && bag[n] > 0; if (hit) { bag[n]--; ok++; }
+    const s = document.createElement("span"); s.className = "w " + (hit ? "ok" : "bad"); s.textContent = w; $id("res").append(s); });
+  const sc = Math.round(ok / words.length * 100); $id("score").textContent = sc + "%";
+  $id("tip").textContent = sc >= 90 ? "Excellent! Try the next sentence or a harder level." : sc >= 60 ? "Good. Listen again and repeat the red words slowly." : "Listen first, then speak slowly and clearly. Red words were not heard.";
+  api("/mic", { method: "POST", body: { sentence: LV[lv][i], score: sc } }).then(history);
+}
+async function history() {
+  const r = await api("/mic"); if (!r.ok) return;
+  $id("avg").textContent = r.data.attempts.length ? "· Average: " + r.data.average + "%" : "· No attempts yet";
+  $id("hist").textContent = "";
+  r.data.attempts.slice(0, 8).forEach(a => { const d = document.createElement("div"); const s1 = document.createElement("span"); s1.textContent = a.sentence; const s2 = document.createElement("b"); s2.textContent = a.score + "%"; d.append(s1, s2); $id("hist").append(d); });
+}
+if (!SR) { $id("note").textContent = "Speech recognition is not supported here. Use Google Chrome and allow microphone access."; $id("rec").disabled = true; }
+else {
+  const recognition = new SR(); recognition.lang = "en-US"; recognition.interimResults = true;
+  recognition.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(" "); $id("heard").textContent = t; if (e.results[e.results.length - 1].isFinal) checkSpeech(t); };
+  recognition.onend = () => { listening = false; $id("rec").textContent = "🎙 Speak"; };
+  recognition.onerror = e => { $id("note").textContent = "Mic error: " + e.error + ". Check browser microphone permission."; };
+  $id("rec").onclick = () => { if (listening) recognition.stop(); else { speechSynthesis.cancel(); $id("heard").textContent = "Listening…"; recognition.start(); listening = true; $id("rec").textContent = "⏹ Stop"; } };
+}
+tabs(); show(); history();
+</script></body></html>
